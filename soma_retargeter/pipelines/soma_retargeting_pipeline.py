@@ -33,6 +33,7 @@ from soma_retargeter.pipelines.robot_feasibility import (
     evaluate_robot_feasibility,
     load_closed_chain_model,
 )
+from soma_retargeter.pipelines.trajectory_ik import TrajectoryIKOptimizer
 from soma_retargeter.animation.contact_phase import (
     load_authored_foot_landmark_model,
     build_heuristic_foot_landmark_model,
@@ -137,6 +138,9 @@ class SomaRetargetingPipeline:
             )
             if self.closed_chain_model is not None else None
         )
+        self.trajectory_sweeps = retargeter_config.get('trajectory_ik_sweeps', 2)
+        self.trajectory_velocity_weight = retargeter_config.get('trajectory_velocity_weight', 0.05)
+        self.trajectory_acceleration_weight = retargeter_config.get('trajectory_acceleration_weight', 0.0001)
 
         (
             self.mapped_joints,
@@ -556,20 +560,26 @@ class SomaRetargetingPipeline:
                 "loop_labels": post_clamp["loop_labels"],
             }
             if self.closed_chain_projector is not None:
-                closed_q_frames = []
-                projection_metrics = []
-                projected_source_frames = []
-                closed_seed = None
-                for frame_q in final_joint_q:
-                    projected_q, closed_q, metrics = self.closed_chain_projector.project(
-                        frame_q, closed_seed
+                if len(final_joint_q):
+                    sample_rate = float(self.input_sample_rates[env])
+                    if sample_rate <= 0.0:
+                        raise ValueError(f"Invalid sample rate for environment {env}: {sample_rate}")
+                    sample_times = np.arange(len(final_joint_q), dtype=np.float64) / sample_rate
+                    trajectory = TrajectoryIKOptimizer(
+                        self.closed_chain_projector,
+                        sweeps=self.trajectory_sweeps,
+                        velocity_weight=self.trajectory_velocity_weight,
+                        acceleration_weight=self.trajectory_acceleration_weight,
+                    ).solve(None, None, final_joint_q, sample_times)
+                    projected_source_frames = trajectory.joint_q
+                    closed_q_frames = trajectory.closed_joint_q
+                    projection_metrics = trajectory.frame_metrics
+                else:
+                    projected_source_frames = final_joint_q
+                    closed_q_frames = np.empty(
+                        (0, self.closed_chain_model.joint_coord_count), dtype=np.float32
                     )
-                    projected_source_frames.append(projected_q)
-                    closed_q_frames.append(closed_q)
-                    projection_metrics.append(metrics)
-                    closed_seed = closed_q
-                projected_source_frames = np.asarray(projected_source_frames, dtype=np.float32)
-                closed_q_frames = np.asarray(closed_q_frames, dtype=np.float32)
+                    projection_metrics = []
                 wp.copy(
                     joint_q_frames_wp[env],
                     wp.array(projected_source_frames, dtype=wp.float32,
@@ -589,6 +599,9 @@ class SomaRetargetingPipeline:
                     "projection_success": np.concatenate(
                         [item["projection_success"] for item in projection_metrics]
                     ),
+                    "solver_success": np.concatenate(
+                        [item["solver_success"] for item in projection_metrics]
+                    ),
                     "projection_status": np.concatenate(
                         [item["projection_status"] for item in projection_metrics]
                     ),
@@ -597,6 +610,8 @@ class SomaRetargetingPipeline:
                     ),
                     "projection_message": [item["projection_message"] for item in projection_metrics],
                     "loop_labels": projection_metrics[0]["loop_labels"] if projection_metrics else (),
+                    "temporal": trajectory.temporal_metrics if len(final_joint_q) else {},
+                    "trajectory_sweeps": trajectory.sweep_count if len(final_joint_q) else 0,
                 }
             self.feasibility_metrics.append(report)
 

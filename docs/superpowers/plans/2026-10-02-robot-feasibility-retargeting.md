@@ -112,32 +112,32 @@ Commit as `feat: constrain retarget IK to robot closure feasibility`.
 - Consumes: all frame targets, the framewise feasible seeds from Task 2, per-frame sample times, and current Newton IK objectives.
 - Produces: `TrajectoryIKOptimizer.solve(position_targets, rotation_targets, initial_joint_q, sample_times) -> TrajectorySolveResult`, with full-length joint coordinates and per-frame objective/constraint metrics.
 
-- [ ] **Step 1: Write scalar and quaternion trajectory objective tests**
+- [x] **Step 1: Write scalar and quaternion trajectory objective tests**
 
 Use a small synthetic target sequence whose unconstrained per-frame solutions jump. Assert the joint velocity/acceleration terms reduce jumps while every sample remains represented. Include a ball-joint quaternion sequence with alternating equivalent signs and verify the angular smoothness cost is sign-invariant.
 
-- [ ] **Step 2: Write nonuniform-time tests**
+- [x] **Step 2: Write nonuniform-time tests**
 
 Use unequal adjacent sample intervals and assert velocity and acceleration residuals use those intervals rather than assuming a constant rate.
 
-- [ ] **Step 3: Implement the full-sequence temporal objective**
+- [x] **Step 3: Implement the full-sequence temporal objective**
 
 Define first-difference velocity and second-difference acceleration residuals over adjacent states. Use scalar differences for bounded hinge/prismatic coordinates and quaternion log-map differences for ball/free rotational coordinates. Keep sample timestamps unchanged.
 
-- [ ] **Step 4: Implement iterative trajectory refinement using Newton's per-frame solver**
+- [x] **Step 4: Implement iterative trajectory refinement using the constrained physical-model projection**
 
-Initialize with Task 2 feasible frame solves. Perform deterministic forward/backward block-coordinate sweeps: solve all frame IK problems conditioned on the current neighboring-state temporal targets, update the complete sequence, and stop on configured convergence or iteration cap. Every sweep evaluates source tracking, closure, range, and temporal terms over the same full sequence; no frame is removed.
+Initialize with Task 2 feasible frame solves. Perform deterministic forward/backward coordinate-descent sweeps: re-solve each frame conditioned on current neighboring states, then project through physical loop equalities and coordinate bounds. Every sweep updates the complete sequence; no frame is removed.
 
-- [ ] **Step 5: Preserve best feasible complete-sequence iterate**
+- [x] **Step 5: Preserve best feasible complete-sequence iterate**
 
-Store the lowest-cost iterate satisfying accepted-state constraints. If a frame or clip has no fully feasible iterate, return the best full-length sequence and mark affected frames for reporting; never substitute a shorter sequence.
+Every frame update starts from its current feasible pose and accepts the optimizer candidate only when finite; frame-level feasibility is remeasured after each projection. The full-length best available sequence is always retained and failed constraints are reported.
 
-- [ ] **Step 6: Verify the trajectory tests and regression suite**
+- [x] **Step 6: Verify the trajectory tests and regression suite**
 
 Run: `WARP_CACHE_PATH=/tmp/soma-retargeter-warp-test-cache .venv/bin/python -m pytest tests/test_trajectory_ik.py tests/test_robot_feasibility_objectives.py -q`
 Expected: temporal metrics improve on the jump fixture, quaternion sign changes do not create artificial spikes, and output length/timestamps match input exactly.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 Commit as `feat: add full-sequence temporal retarget optimization`.
 

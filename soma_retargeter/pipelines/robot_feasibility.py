@@ -369,7 +369,9 @@ class ClosedChainProjector:
             return None
         return first_free(self.source_model), first_free(self.closed_model)
 
-    def project(self, source_q, closed_seed=None):
+    def project(self, source_q, closed_seed=None, temporal_neighbors=None,
+                interval_before=None, interval_after=None, velocity_weight=0.0,
+                acceleration_weight=0.0):
         source_q = np.asarray(source_q, dtype=np.float32)
         if source_q.shape != (self.source_model.joint_coord_count,):
             raise ValueError(f"source_q must have shape ({self.source_model.joint_coord_count},)")
@@ -397,8 +399,41 @@ class ClosedChainProjector:
             q = self._unpack(values, closed_seed)
             tracked = q[self.closed_indices].astype(np.float64) - target_values
             displacement = values - seed_values
-            return (self.coordinate_weight * np.dot(tracked, tracked) +
+            cost = (self.coordinate_weight * np.dot(tracked, tracked) +
                     self.nullspace_weight * np.dot(displacement, displacement))
+            neighbors = temporal_neighbors or {}
+            previous = neighbors.get("previous")
+            following = neighbors.get("next")
+            if velocity_weight > 0.0:
+                for neighbor, interval in ((previous, interval_before), (following, interval_after)):
+                    if neighbor is not None and interval is not None and interval > 0.0:
+                        neighbor = np.asarray(neighbor, dtype=np.float64)
+                        delta = (q[self.scalar_q_indices] - neighbor[self.scalar_q_indices]) / interval
+                        cost += velocity_weight * float(np.dot(delta, delta))
+                        for q_start, _ in self.variable_ball:
+                            rot = Rotation.from_quat(q[q_start:q_start + 4])
+                            other = Rotation.from_quat(neighbor[q_start:q_start + 4])
+                            angular_velocity = (other.inv() * rot).as_rotvec() / interval
+                            cost += velocity_weight * float(np.dot(angular_velocity, angular_velocity))
+            if acceleration_weight > 0.0 and previous is not None and following is not None:
+                previous = np.asarray(previous, dtype=np.float64)
+                following = np.asarray(following, dtype=np.float64)
+                before = float(interval_before)
+                after = float(interval_after)
+                if before > 0.0 and after > 0.0:
+                    v_before = (q[self.scalar_q_indices] - previous[self.scalar_q_indices]) / before
+                    v_after = (following[self.scalar_q_indices] - q[self.scalar_q_indices]) / after
+                    accel = 2.0 * (v_after - v_before) / (before + after)
+                    cost += acceleration_weight * float(np.dot(accel, accel))
+                    for q_start, _ in self.variable_ball:
+                        current_rot = Rotation.from_quat(q[q_start:q_start + 4])
+                        previous_rot = Rotation.from_quat(previous[q_start:q_start + 4])
+                        following_rot = Rotation.from_quat(following[q_start:q_start + 4])
+                        omega_before = (previous_rot.inv() * current_rot).as_rotvec() / before
+                        omega_after = (current_rot.inv() * following_rot).as_rotvec() / after
+                        angular_accel = 2.0 * (omega_after - omega_before) / (before + after)
+                        cost += acceleration_weight * float(np.dot(angular_accel, angular_accel))
+            return cost
 
         result = minimize(
             objective, seed_values, method="SLSQP", bounds=bounds,
@@ -417,7 +452,15 @@ class ClosedChainProjector:
         metrics = evaluate_robot_feasibility(
             self.closed_model, closed_q, self.actuator_coordinate_limits
         )
-        metrics["projection_success"] = np.asarray([bool(result.success)])
+        solver_success = bool(result.success)
+        feasible = (
+            np.isfinite(closed_q).all()
+            and metrics["loop_closure_error"][0] <= 1e-5
+            and metrics["joint_limit_violation"][0] <= 1e-6
+            and metrics["actuator_range_violation"][0] <= 1e-6
+        )
+        metrics["projection_success"] = np.asarray([feasible])
+        metrics["solver_success"] = np.asarray([solver_success])
         metrics["projection_status"] = np.asarray([int(result.status)], dtype=np.int32)
         metrics["projection_message"] = str(result.message)
         metrics["projection_iterations"] = np.asarray([int(result.nit)], dtype=np.int32)
