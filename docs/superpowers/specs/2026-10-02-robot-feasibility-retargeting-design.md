@@ -36,7 +36,7 @@ Add a robot-model audit that loads the configured model and compares expected so
 
 ### 2. Feasibility terms in the retarget solve
 
-Keep the upstream frame target, FK, Jacobian, and IK solver flow. Add robot-specific feasibility residuals through explicit objectives or bounded variable parameterizations supported by the verified model representation. The initial constraint groups are:
+Keep the upstream frame target, FK, Jacobian, and IK solver flow on the registered virtual retarget model. Newton 1.3.0's IK optimizer is unsafe for models containing imported loop joints (memory corruption was reproduced); handle the separate physical closed model with a CPU equality-constrained projection driven by Newton FK and SciPy SLSQP. The initial constraint groups are:
 
 - joint coordinate limits, including limit violations before any output projection;
 - ankle linkage reachability and motor-coordinate limits derived from the closed-chain model and actuator mapping;

@@ -28,6 +28,11 @@ from soma_retargeter.robotics.human_to_robot_scaler import HumanToRobotScaler
 from soma_retargeter.robotics.csv_animation_buffer import CSVAnimationBuffer
 from soma_retargeter.pipelines.limb_stabilizer import LimbStabilizer
 from soma_retargeter.pipelines.joint_limit_clamper import JointLimitClamper
+from soma_retargeter.pipelines.robot_feasibility import (
+    ClosedChainProjector,
+    evaluate_robot_feasibility,
+    load_closed_chain_model,
+)
 from soma_retargeter.animation.contact_phase import (
     load_authored_foot_landmark_model,
     build_heuristic_foot_landmark_model,
@@ -103,6 +108,8 @@ class SomaRetargetingPipeline:
         self.post_processing_enabled = retargeter_config.get('enable_post_processing', True)
         self.self_penetration_weight = retargeter_config.get('self_penetration_weight', _DEFAULT_SELF_PENETRATION_OBJECTIVE_WEIGHT)
         self.self_penetration_sub_step_count = retargeter_config.get('self_penetration_sub_step_count', _DEFAULT_SELF_PENETRATION_SUB_STEP_COUNT)
+        self.actuator_coordinate_limits = retargeter_config.get('actuator_coordinate_limits', {})
+        self.feasibility_metrics = []
         self.smooth_joint_filter_coord_masks = None
         self.smooth_joint_limit_offsets = [None, None]
         self.joint_limit_clamper = None
@@ -115,6 +122,21 @@ class SomaRetargetingPipeline:
         self.num_dofs = self.robot_builder.joint_dof_count
         # this is with assuming we don't have more than 1000000 environments
         self.ik_model = self._build_model(1)
+        self.closed_chain_model = load_closed_chain_model(
+            self.ik_model, robot_type, self.robot_asset_root, retargeter_config
+        )
+        self.closed_chain_projector = (
+            ClosedChainProjector(
+                self.ik_model,
+                self.closed_chain_model,
+                coordinate_weight=retargeter_config.get('closed_chain_coordinate_weight', 1.0),
+                joint_limit_weight=retargeter_config.get('closed_chain_nullspace_weight', 0.1),
+                iterations=retargeter_config.get('closed_chain_projection_iterations', 48),
+                actuator_coordinate_limits=self.actuator_coordinate_limits,
+                ftol=retargeter_config.get('closed_chain_projection_ftol', 1e-7),
+            )
+            if self.closed_chain_model is not None else None
+        )
 
         (
             self.mapped_joints,
@@ -455,7 +477,6 @@ class SomaRetargetingPipeline:
             extra_objectives.append(joint_limit_objective)
         if self.smooth_joint_filter_weight > 0.0:
             extra_objectives.append(smooth_joint_filter_objective)
-
         num_frames_to_remove = self.num_initialization_frames + self.num_stabilization_frames
 
         base_ik_solver = BaseIKSolver(
@@ -518,9 +539,66 @@ class SomaRetargetingPipeline:
                     if frame > (len(self.input_targets[env])-1):
                         continue
                     wp.copy(joint_q_frames_wp[env][frame - num_frames_to_remove], joint_q[env])
-        #clamp
+        # Keep the existing clamp as a safety guard, then recompute metrics on
+        # both sides because projection can change a closed-chain pose.
+        self.feasibility_metrics = []
         for env in range(num_envs):
+            raw_joint_q = joint_q_frames_wp[env].numpy().copy()
+            pre_clamp = evaluate_robot_feasibility(self.ik_model, raw_joint_q)
             self.joint_limit_clamper.apply(joint_q_frames_wp[env])
+            final_joint_q = joint_q_frames_wp[env].numpy().copy()
+            post_clamp = evaluate_robot_feasibility(self.ik_model, final_joint_q)
+            report = {
+                "pre_clamp": pre_clamp,
+                "post_clamp": post_clamp,
+                "clamped_frames": np.any(raw_joint_q != final_joint_q, axis=1),
+                "requires_resolve": np.any(raw_joint_q != final_joint_q, axis=1),
+                "loop_labels": post_clamp["loop_labels"],
+            }
+            if self.closed_chain_projector is not None:
+                closed_q_frames = []
+                projection_metrics = []
+                projected_source_frames = []
+                closed_seed = None
+                for frame_q in final_joint_q:
+                    projected_q, closed_q, metrics = self.closed_chain_projector.project(
+                        frame_q, closed_seed
+                    )
+                    projected_source_frames.append(projected_q)
+                    closed_q_frames.append(closed_q)
+                    projection_metrics.append(metrics)
+                    closed_seed = closed_q
+                projected_source_frames = np.asarray(projected_source_frames, dtype=np.float32)
+                closed_q_frames = np.asarray(closed_q_frames, dtype=np.float32)
+                wp.copy(
+                    joint_q_frames_wp[env],
+                    wp.array(projected_source_frames, dtype=wp.float32,
+                             device=joint_q_frames_wp[env].device),
+                )
+                report["closed_chain"] = {
+                    "joint_q": closed_q_frames,
+                    "loop_closure_error": np.concatenate(
+                        [item["loop_closure_error"] for item in projection_metrics]
+                    ),
+                    "joint_limit_violation": np.concatenate(
+                        [item["joint_limit_violation"] for item in projection_metrics]
+                    ),
+                    "actuator_range_violation": np.concatenate(
+                        [item["actuator_range_violation"] for item in projection_metrics]
+                    ),
+                    "projection_success": np.concatenate(
+                        [item["projection_success"] for item in projection_metrics]
+                    ),
+                    "projection_status": np.concatenate(
+                        [item["projection_status"] for item in projection_metrics]
+                    ),
+                    "projection_iterations": np.concatenate(
+                        [item["projection_iterations"] for item in projection_metrics]
+                    ),
+                    "projection_message": [item["projection_message"] for item in projection_metrics],
+                    "loop_labels": projection_metrics[0]["loop_labels"] if projection_metrics else (),
+                }
+            self.feasibility_metrics.append(report)
 
         return [CSVAnimationBuffer.create_from_raw_data(joint_q_frames_wp[i].numpy(), self.input_sample_rates[i])
             for i in range(num_envs)]
