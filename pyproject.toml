@@ -36,3 +36,8 @@ version = { attr = "soma_retargeter.__version__" }
 
 [tool.uv]
 managed = true
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
