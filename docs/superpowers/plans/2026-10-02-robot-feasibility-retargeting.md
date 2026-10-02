@@ -153,15 +153,15 @@ Commit as `feat: add full-sequence temporal retarget optimization`.
 - Consumes: full-length retargeted states, original sample times, and Task 2/3 per-frame metrics.
 - Produces: JSON sidecar report with per-frame metric arrays and contiguous interval records containing start/end frame, time range, and failure reasons.
 
-- [ ] **Step 1: Write report tests**
+- [x] **Step 1: Write report tests**
 
 Assert adjacent failing frames combine into one interval, separated failures remain separate, all samples remain in the motion output, and times are computed from the input timestamps.
 
-- [ ] **Step 2: Implement report aggregation**
+- [x] **Step 2: Implement report aggregation**
 
 Classify non-finite output, joint/actuator violations, excessive loop residual, foot/contact violation, and temporal spikes independently. Preserve all metric values and use explicit configured tolerances.
 
-- [ ] **Step 3: Attach the report to export without changing motion shape**
+- [x] **Step 3: Attach the report to export without changing motion shape**
 
 Write a sidecar next to the exported motion. Keep the existing CSV/NPZ schema, frame count, order, and timestamps unchanged.
 
@@ -169,11 +169,13 @@ Write a sidecar next to the exported motion. Keep the existing CSV/NPZ schema, f
 
 Replay a bounded short clip with the verified Newton 1.3 model and configured simulation solver; record equality residuals and solver/finite-state failures. This is validation evidence, not a frame-removal or repair mechanism.
 
-- [ ] **Step 5: Run CPU tests and a bounded GPU smoke test when available**
+Validation note: the locked environment has no `mujoco` Python package, so Newton's `SolverMuJoCo` cannot initialize (`ImportError: MuJoCo backend not installed`). Newton importer/FK projection was smoke-tested on two exported parallel frames; dynamic replay remains unverified until the optional backend is available.
 
-Run: `WARP_CACHE_PATH=/tmp/soma-retargeter-warp-test-cache .venv/bin/python -m pytest -q`
-Expected: full CPU suite passes. If a GPU is available and idle, replay one short control clip and one known-failure clip; otherwise record that GPU replay remains unverified.
+- [x] **Step 5: Run CPU tests and a bounded GPU smoke test when available**
 
-- [ ] **Step 6: Commit**
+Run: `CUDA_VISIBLE_DEVICES='' WARP_CACHE_PATH=/tmp/soma-retargeter-warp-test-cache .venv/bin/python -m pytest -q`
+Result: 50 passed. GPU replay was not started because the GPU showed 36% utilization and 4.2 GiB already allocated to other processes.
+
+- [x] **Step 6: Commit**
 
 Commit as `feat: report robot-feasibility intervals`.
