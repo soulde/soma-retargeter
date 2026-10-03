@@ -165,11 +165,11 @@ Classify non-finite output, joint/actuator violations, excessive loop residual, 
 
 Write a sidecar next to the exported motion. Keep the existing CSV/NPZ schema, frame count, order, and timestamps unchanged.
 
-- [ ] **Step 4: Add a short Newton physical replay check**
+- [x] **Step 4: Add a short Newton physical replay check**
 
 Replay a bounded short clip with the verified Newton 1.3 model and configured simulation solver; record equality residuals and solver/finite-state failures. This is validation evidence, not a frame-removal or repair mechanism.
 
-Validation note: the locked environment has no `mujoco` Python package, so Newton's `SolverMuJoCo` cannot initialize (`ImportError: MuJoCo backend not installed`). Newton importer/FK projection was smoke-tested on two exported parallel frames; dynamic replay remains unverified until the optional backend is available.
+Validation: Newton `SolverMuJoCo` CPU replay completed one step on the actual parallel closed MJCF with finite state and maximum loop residual `3.7e-6`. A self-contained fixture replay test also passes.
 
 - [x] **Step 5: Run CPU tests and a bounded GPU smoke test when available**
 

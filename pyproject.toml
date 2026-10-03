@@ -23,6 +23,12 @@ dependencies = [
     "defusedxml>=0.7.1",
 ]
 
+[project.optional-dependencies]
+sim = [
+    "mujoco-warp>=3.8.0.3,~=3.8.0",
+    "mujoco~=3.8.0",
+]
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["soma_retargeter*"]
