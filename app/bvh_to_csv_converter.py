@@ -20,6 +20,7 @@ from soma_retargeter.renderers.skeleton_renderer import SkeletonRenderer
 from soma_retargeter.renderers.mesh_renderer import SkeletalMeshRenderer
 from soma_retargeter.renderers.coordinate_renderer import CoordinateRenderer
 from soma_retargeter.animation.skeleton import SkeletonInstance
+from soma_retargeter.animation.animation_buffer import create_animation_buffer_for_skeleton
 from soma_retargeter.robotics.human_to_robot_scaler import HumanToRobotScaler
 from soma_retargeter.utils import pose_utils
 from soma_retargeter.utils.space_conversion_utils import SpaceConverter, get_facing_direction_type_from_str
@@ -641,9 +642,11 @@ class Viewer:
             export_path.mkdir(parents=True, exist_ok=True)
 
         batch_size = self.config['batch_size']
-        bvh_files = list(import_path.rglob("*.bvh"))
+        retarget_source = self.config['retarget_source']
+        source_descriptor = pipeline_utils.motion_source_descriptor(retarget_source)
+        bvh_files = list(import_path.rglob(f"*{source_descriptor.extension}"))
         if (len(bvh_files) == 0):
-            print(f"[ERROR]: Import folder {str(import_path)}, does not contain any BVH files.")
+            print(f"[ERROR]: Import folder {str(import_path)}, does not contain any {source_descriptor.extension} files.")
             exit(-1)
 
         # Sort files based on size (largest first)
@@ -651,10 +654,10 @@ class Viewer:
         batches = [bvh_files[i:i + batch_size] for i in range(0, len(bvh_files), batch_size)]
 
         # All skeletons should be the same, load one as our reference
-        bvh_importer = bvh_utils.BVHImporter()
-        bvh_skeleton, _ = bvh_importer.create_skeleton(batches[0][0])
+        bvh_skeleton, _ = source_descriptor.load(batches[0][0])
 
-        bvh_tx_converter = self.converter.transform(wp.transform_identity())
+        bvh_tx_converter = (wp.transform_identity() if source_descriptor.root_transform_is_identity
+                            else self.converter.transform(wp.transform_identity()))
         expected_num_joints = bvh_skeleton.num_joints
 
         retarget_source = self.config['retarget_source']
@@ -684,7 +687,11 @@ class Viewer:
             print(f"[INFO]: Loading {len(batch)} animations...")
             animations = []
             for file_path in batch:
-                _, animation = bvh_utils.load_bvh(file_path, bvh_skeleton)
+                if retarget_source == "smplx":
+                    _, animation = source_descriptor.load(file_path)
+                    _, animation = bvh_skeleton, create_animation_buffer_for_skeleton(animation, bvh_skeleton)
+                else:
+                    _, animation = source_descriptor.load(file_path, bvh_skeleton)
                 # All animations should be on the same skeleton
                 assert expected_num_joints == animation.skeleton.num_joints, (
                     f"[ERROR]: Unexpected number of joints in input motion. Expected {expected_num_joints}, "
