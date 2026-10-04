@@ -67,6 +67,18 @@ def test_dr02_is_builtin_with_all_three_source_configs():
                     f"configs/dr02/{source}_to_dr02_scaler_config.json")
 
 
+def test_dr02_model_forward_axis_matches_retargeter_world():
+    # DR02's head mesh faces +X; the retargeter world uses -Y as forward.
+    with wp.ScopedDevice("cpu"):
+        model = utils.create_robot_builder("dr02").finalize()
+        state = model.state()
+        newton.eval_fk(model, model.joint_q, wp.zeros(model.joint_dof_count), state)
+        body_names = [str(label).rsplit("/", 1)[-1] for label in model.body_label]
+        base = state.body_q.numpy()[body_names.index("base_link")]
+        forward = wp.quat_rotate(wp.quat(*base[3:7]), wp.vec3(1.0, 0.0, 0.0))
+        np.testing.assert_allclose(np.asarray(forward), [0.0, -1.0, 0.0], atol=1e-5)
+
+
 def test_dr02_generic_csv_exports_named_npz(tmp_path):
     # Catches exporting a builtin target without a package-specific CSV adapter.
     with wp.ScopedDevice("cpu"):
