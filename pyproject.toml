@@ -29,7 +29,7 @@ include = ["soma_retargeter*"]
 exclude = ["app*", "assets*"]
 
 [tool.setuptools.package-data]
-soma_retargeter = ["assets/**/*.json", "assets/**/*.bvh", "assets/**/*.usd", "assets/robotics/**/*", "configs/smplx/*.json"]
+soma_retargeter = ["assets/**/*.json", "assets/**/*.bvh", "assets/**/*.usd", "assets/robotics/**/*", "configs/smplx/*.json", "configs/dr02/**/*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "soma_retargeter.__version__" }
