@@ -9,7 +9,7 @@ Install the additional dependency with `pip install -e '.[closed-chain]'`. The i
   "enable_post_processing": false,
   "closed_chain_ik": {
     "active_joint_names": ["motor_joint"],
-    "tolerance_m": 1e-8,
+    "tolerance_m": 1e-6,
     "closure_iterations": 80,
     "projection_damping": 1e-8
   }
@@ -21,6 +21,8 @@ Specify all independent scalar motor joints by name. Free-root coordinates are i
 For each candidate, passive-coordinate Newton iterations close the chain without dynamics. MuJoCo's analytic site Jacobians form `C_a` and `C_p`. A damped SVD gives the tangent map `T = [I; -C_p† C_a]`; the optimizer uses `J_eff = J T` for position and SO(3) orientation errors. Free and ball rotations use three-dimensional tangent increments, integrated back into unit quaternions. Scalar and ball-angle limits are enforced during candidate evaluation. Infeasible candidates are rejected; failure to close the initial state raises an error.
 
 There is no temporal smoothing objective. Previous joint state is used as the next initialization. Step lengths and line search control the local nonlinear solve; they are not frame-to-frame filters.
+
+The adapter defaults to `1e-6 m` closure tolerance because exported Newton state is float32. A motor coordinate rounded at a passive joint's limit can introduce around `1e-8 m` of unavoidable closure error on the next frame. The float64 kinematic core still permits stricter tolerances for Jacobian validation. States exceeding the configured tolerance remain errors.
 
 The adapter reads existing Newton target buffers and exports the same named Newton state, including passive joints. CSV continues to export 12 commanded motor joints. No separate post-solve scalar clamp is applied because it could invalidate closure. The existing unconstrained limb post-processing pass must be disabled; foot tracking remains part of the constrained optimization.
 

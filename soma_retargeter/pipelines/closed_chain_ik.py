@@ -167,7 +167,12 @@ class ProjectedIKSolver:
             mj_model = spec.compile()
         self.kin = ConstrainedKinematics(
             mj_model, config["active_joint_names"],
-            tolerance=config.get("tolerance_m", 1e-8),
+            # Newton's public state is float32. At joint-limit boundaries its
+            # round-trip can change otherwise feasible motor coordinates by
+            # a few nanometers of connect error. Keep strict float64 closure
+            # available in ConstrainedKinematics, but use a realistic adapter
+            # tolerance for repeated frame-state transfers.
+            tolerance=config.get("tolerance_m", 1e-6),
             closure_iterations=config.get("closure_iterations", 80),
             damping=config.get("projection_damping", 1e-8),
         )

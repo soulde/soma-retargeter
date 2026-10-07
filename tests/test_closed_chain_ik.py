@@ -60,6 +60,22 @@ def test_infeasible_passive_limit_is_reported_instead_of_exporting_bad_closure(t
         kin.close(q)
 
 
+def test_float32_motor_rounding_at_passive_limit_survives_frame_state_transfer(tmp_path):
+    kin = mechanism(tmp_path)
+    # A float64 solution on the passive limit becomes a slightly infeasible
+    # prescribed motor coordinate after the Newton float32 state round-trip.
+    kin.model.jnt_range[1] = [-1., .3]
+    row = np.asarray([.3, .3], dtype=np.float32).astype(float)
+    with pytest.raises(ValueError, match="closure"):
+        kin.close(row)
+    kin.tolerance = 1e-6
+    closed = kin.close(row)
+    assert closed[0] == row[0]
+    assert closed[1] <= .3
+    kin.forward(closed)
+    assert np.max(np.abs(kin.constraint_error())) <= kin.tolerance
+
+
 def test_real_parallel_rockers_affect_foot_with_ball_tangent_coordinates():
     xml = Path(__file__).parents[2] / "soma-parallel/soma_parallel/configs/parallel/mjcf_close/xpang_urdf_aligned.xml"
     if not xml.exists():
@@ -106,7 +122,7 @@ def test_adapter_pose_jacobian_and_optimizer_use_constrained_motor_response():
         rot = newton.ik.IKObjectiveRotation(body, wp.quat_identity(),
                 wp.array([[0., 0., 0., 1.]], dtype=wp.vec4), weight=1.)
         solver = ProjectedIKSolver(model, 1, model, [pos], [rot], None, xml,
-                                   {"active_joint_names": active})
+                                   {"active_joint_names": active, "tolerance_m": 1e-8})
         q = solver.kin.close(solver._to_mujoco(solver.joint_q.numpy()[0]))
         p = [np.array([.1, .05, -.5])]
         r = [Rotation.from_rotvec([.1, -.2, .3]).as_quat()]
@@ -185,6 +201,6 @@ def test_short_bvh_pipeline_exports_closed_named_state_without_dynamics():
                 dst = kin.model.jnt_qposadr[jid]
                 q[dst:dst+len(segment)] = segment
             kin.forward(q)
-            assert np.max(np.abs(kin.constraint_error())) < 2e-7
+            assert np.max(np.abs(kin.constraint_error())) <= pipeline.closed_chain_ik_config["tolerance_m"] + 1e-7
             np.testing.assert_allclose(kin.limit(q), q, atol=1e-6)
         assert np.max(np.std(rows[:, 7:], axis=0)) > 1e-4
