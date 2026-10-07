@@ -27,6 +27,11 @@ from soma_retargeter.animation.contact_detection import (
 from soma_retargeter.robotics.human_to_robot_scaler import HumanToRobotScaler
 from soma_retargeter.robotics.csv_animation_buffer import CSVAnimationBuffer
 from soma_retargeter.pipelines.limb_stabilizer import LimbStabilizer
+from soma_retargeter.pipelines.mjcf_frames import (
+    load_mjcf_site_frames,
+    resolve_target_link,
+    transform_local_point,
+)
 from soma_retargeter.pipelines.joint_limit_clamper import JointLimitClamper
 from soma_retargeter.animation.contact_phase import (
     load_authored_foot_landmark_model,
@@ -43,6 +48,7 @@ from soma_retargeter.pipelines.plant_correction_blender import (
     DEFAULT_FOOT_CHANNEL_MAP,
 )
 from tqdm import trange
+
 
 _DEFAULT_IK_SOLVER_ITERATIONS = 24
 _DEFAULT_JOINT_LIMIT_OBJECTIVE_WEIGHT = 10.0
@@ -108,6 +114,11 @@ class SomaRetargetingPipeline:
         self.joint_limit_clamper = None
 
         self.robot_builder = pipeline_utils.create_robot_builder(robot_type)
+        target_asset = pipeline_utils.get_target_asset_path(robot_type)
+        self.mjcf_site_frames = (
+            load_mjcf_site_frames(target_asset["xml_path"])
+            if "xml_path" in target_asset else {}
+        )
         self.human_robot_scaler = HumanToRobotScaler(
             skeleton, os.path.join(self.robot_asset_root, retargeter_config['human_robot_scaler_config']))
 
@@ -172,7 +183,8 @@ class SomaRetargetingPipeline:
                     "enable_post_processing is set but post_processing config is missing "
                     "or does not contain a 'limb_stabilizer' section")
             self.limb_stabilizer = LimbStabilizer(
-                self.target_type, self.limb_target_ik_names, self.limb_effector_indices, self.post_processing_config["limb_stabilizer"])
+                self.target_type, self.limb_target_ik_names, self.limb_effector_indices,
+                self.post_processing_config["limb_stabilizer"], site_frames=self.mjcf_site_frames)
 
         self.auto_detect_contacts: bool = retargeter_config.get(
             'auto_detect_contacts',
@@ -558,8 +570,12 @@ class SomaRetargetingPipeline:
         for joint, mapping_data in retargeter_config["ik_match_table"].items():
             mapped_joints.append(joint)
             mapped_joint_indices.append(skeleton.joint_index(joint))
-            mapped_body_link_pos_data.append((body_names.index(mapping_data['t_body']), mapping_data['t_weight']))
-            mapped_body_link_rot_data.append((body_names.index(mapping_data['r_body']), mapping_data['r_weight']))
+            pos_link, pos_offset, _ = resolve_target_link(
+                mapping_data['t_body'], body_names, self.mjcf_site_frames)
+            rot_link, _, rot_offset = resolve_target_link(
+                mapping_data['r_body'], body_names, self.mjcf_site_frames)
+            mapped_body_link_pos_data.append((pos_link, mapping_data['t_weight'], pos_offset))
+            mapped_body_link_rot_data.append((rot_link, mapping_data['r_weight'], rot_offset))
 
         return (
             mapped_joints,
@@ -577,10 +593,14 @@ class SomaRetargetingPipeline:
 
         for env in range(num_envs):
             base = env * self.num_body_count
-            for ee_idx, (link_idx, _) in enumerate(self.mapped_body_link_pos_data):
-                pos_targets[env, ee_idx] = body_q[base + link_idx][0:3]
-            for ee_idx, (link_idx, _) in enumerate(self.mapped_body_link_rot_data):
-                rot_targets[env, ee_idx] = wp.normalize(wp.quat(body_q[base + link_idx][3:7]))
+            for ee_idx, (link_idx, _, local_offset) in enumerate(self.mapped_body_link_pos_data):
+                pos_targets[env, ee_idx] = transform_local_point(
+                    body_q[base + link_idx], local_offset)
+            for ee_idx, (link_idx, _, local_rotation) in enumerate(self.mapped_body_link_rot_data):
+                body_rotation = wp.quat(body_q[base + link_idx][3:7])
+                site_rotation = wp.quat(*local_rotation)
+                rot_targets[env, ee_idx] = wp.normalize(
+                    wp.mul(body_rotation, site_rotation))
 
         return (
             [pos_targets[:, i] for i in range(num_pos)],

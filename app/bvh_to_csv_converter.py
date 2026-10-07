@@ -711,7 +711,12 @@ class Viewer:
                     csv_buffer = csv_buffers[i]
                     dst_path = export_path / pathlib.Path(batch[i]).relative_to(import_path).with_suffix(".csv")
                     dst_path.parent.mkdir(parents=True, exist_ok=True)
-                    csv_utils.save_csv(dst_path, actuated_joint_names, csv_buffer)
+                    csv_utils.save_csv(
+                        dst_path,
+                        actuated_joint_names,
+                        csv_buffer,
+                        csv_config=csv_utils.get_csv_config_for_target(retarget_target),
+                    )
 
             nb_retargeted_motions += len(batch)
 

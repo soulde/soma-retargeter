@@ -18,6 +18,19 @@ def test_resample_motion_preserves_endpoints_and_interpolates_dofs():
     assert sampled.shape == (3, 8)
 
 
+def test_resample_motion_interpolates_newton_xyzw_quaternions():
+    quarter_turn_z_xyzw = [0, 0, np.sin(np.pi / 4), np.cos(np.pi / 4)]
+    frames = np.array(
+        [[0, 0, 0, 0, 0, 0, 1, 0], [0, 0, 0, *quarter_turn_z_xyzw, 0]],
+        dtype=np.float32,
+    )
+    sampled = resample_motion(frames, input_fps=1.0, output_fps=2.0)
+    half_angle = np.pi / 8
+    np.testing.assert_allclose(
+        sampled[1, 3:7], [0, 0, np.sin(half_angle), np.cos(half_angle)], atol=1e-6
+    )
+
+
 def test_finite_difference_uses_seconds():
     values = np.array([[0.0], [2.0], [4.0]], dtype=np.float32)
     np.testing.assert_allclose(finite_difference(values, fps=2.0)[:, 0], 4.0)

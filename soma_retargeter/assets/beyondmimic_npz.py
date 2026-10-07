@@ -65,17 +65,22 @@ def quaternion_angular_velocity(quaternions_xyzw: np.ndarray, fps: float) -> np.
 
 
 def save_npz(path: str | Path, *, fps: float, joint_pos: np.ndarray,
-             joint_vel: np.ndarray, body_pos_w: np.ndarray, body_quat_w: np.ndarray,
+             joint_vel: np.ndarray, body_pos_w: np.ndarray, body_quat: np.ndarray,
              body_lin_vel_w: np.ndarray, body_ang_vel_w: np.ndarray,
+             quaternion_format: str = "xyzw",
              joint_names: list[str] | None = None,
              body_names: list[str] | None = None) -> None:
-    """Write the BeyondMimic motion fields and optional name metadata."""
+    """Write motion fields using xyzw, or legacy BeyondMimic wxyz quaternions."""
+    if quaternion_format not in {"xyzw", "wxyz"}:
+        raise ValueError("quaternion_format must be 'xyzw' or 'wxyz'")
     payload = dict(
         fps=np.float32(fps), joint_pos=np.asarray(joint_pos, dtype=np.float32),
         joint_vel=np.asarray(joint_vel, dtype=np.float32), body_pos_w=np.asarray(body_pos_w, dtype=np.float32),
-        body_quat_w=np.asarray(body_quat_w, dtype=np.float32), body_lin_vel_w=np.asarray(body_lin_vel_w, dtype=np.float32),
+        body_lin_vel_w=np.asarray(body_lin_vel_w, dtype=np.float32),
         body_ang_vel_w=np.asarray(body_ang_vel_w, dtype=np.float32),
     )
+    quat_key = "body_quat_xyzw" if quaternion_format == "xyzw" else "body_quat_w"
+    payload[quat_key] = np.asarray(body_quat, dtype=np.float32)
     if joint_names is not None:
         payload["joint_names"] = np.asarray(joint_names)
     if body_names is not None:

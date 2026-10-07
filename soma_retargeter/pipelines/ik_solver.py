@@ -98,12 +98,14 @@ class IKSolver:
                 one per entry in *link_weights*.
         """
         objectives = []
-        for i, (link_idx, weight) in enumerate(link_weights):
+        for i, mapping in enumerate(link_weights):
+            link_idx, weight = mapping[:2]
+            link_offset = mapping[2] if len(mapping) > 2 else (0.0, 0.0, 0.0)
             targets_wp = wp.array(pos_targets_per_link[i], dtype=wp.vec3)
             objectives.append(
                 ik.IKObjectivePosition(
                     link_index=link_idx,
-                    link_offset=wp.vec3(0.0, 0.0, 0.0),
+                    link_offset=wp.vec3(*link_offset),
                     target_positions=targets_wp,
                     weight=weight
                 )
@@ -124,12 +126,14 @@ class IKSolver:
                 (xyzw quaternions), one per entry in *link_weights*.
         """
         objectives = []
-        for i, (link_idx, weight) in enumerate(link_weights):
+        for i, mapping in enumerate(link_weights):
+            link_idx, weight = mapping[:2]
+            link_offset_rotation = mapping[2] if len(mapping) > 2 else (0.0, 0.0, 0.0, 1.0)
             targets_wp = wp.array(rot_targets_per_link[i], dtype=wp.vec4)
             objectives.append(
                 ik.IKObjectiveRotation(
                     link_index=link_idx,
-                    link_offset_rotation=wp.quat_identity(),
+                    link_offset_rotation=wp.quat(*link_offset_rotation),
                     target_rotations=targets_wp,
                     weight=weight
                 )
@@ -236,5 +240,4 @@ class BaseIKSolver(IKSolver):
         self.rotation_base_weights = np.array(
             [o.weight for o in self.rotation_objectives], dtype=np.float32
         )
-
 
