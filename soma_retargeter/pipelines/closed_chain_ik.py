@@ -207,6 +207,18 @@ class ProjectedIKSolver:
                          for label in ik_model.body_label]
         if any(self.body_ids[obj.link_index] < 0 for obj in [*position_objectives, *rotation_objectives]):
             raise ValueError("IK effector body is missing from MuJoCo")
+        self.position_bodies = np.asarray([self.body_ids[obj.link_index] for obj in position_objectives], dtype=int)
+        self.position_offsets = np.asarray([obj.link_offset for obj in position_objectives], dtype=float).reshape(-1, 3)
+        self.position_weights = np.asarray([obj.weight for obj in position_objectives])
+        self.rotation_bodies = np.asarray([self.body_ids[obj.link_index] for obj in rotation_objectives], dtype=int)
+        self.rotation_offsets = Rotation.from_quat(
+            np.asarray([obj.link_offset_rotation for obj in rotation_objectives])).as_matrix() if rotation_objectives else np.zeros((0, 3, 3))
+        self.rotation_weights = np.asarray([obj.weight for obj in rotation_objectives])
+        self.cost_relative_tolerance = float(config.get("cost_relative_tolerance", 1e-6))
+        self.cost_patience = int(config.get("cost_patience", 3))
+        if not np.isfinite(self.cost_relative_tolerance) or self.cost_relative_tolerance < 0 or self.cost_patience < 1:
+            raise ValueError("cost tolerance must be finite/nonnegative and patience positive")
+        self.last_iterations = []
         self.last_residual = 0.
 
     def _to_mujoco(self, row):
@@ -232,25 +244,39 @@ class ProjectedIKSolver:
         return row
 
     def residual_jacobian(self, q, position_targets, rotation_targets):
+        rotations = Rotation.from_quat(rotation_targets).as_matrix() if len(rotation_targets) else np.zeros((0, 3, 3))
+        residual, jacobian, _ = self._evaluate(q, position_targets, rotations, with_jacobian=True)
+        return residual, jacobian
+
+    def residual(self, q, position_targets, rotation_targets):
+        """Evaluate only tracking error, without projection or Jacobian work."""
+        rotations = Rotation.from_quat(rotation_targets).as_matrix() if len(rotation_targets) else np.zeros((0, 3, 3))
+        return self._evaluate(q, position_targets, rotations, with_jacobian=False)[0]
+
+    def _evaluate(self, q, position_targets, target_rotations, *, with_jacobian):
         kin = self.kin
         kin.forward(q)
+        matrices = kin.data.xmat.reshape(-1, 3, 3)
+        points = kin.data.xpos[self.position_bodies] + np.einsum(
+            "nij,nj->ni", matrices[self.position_bodies], self.position_offsets)
+        position_error = (points-np.asarray(position_targets).reshape(-1, 3))*self.position_weights[:, None]
+        rotation_error = Rotation.from_matrix(
+            target_rotations.transpose(0, 2, 1) @ matrices[self.rotation_bodies] @ self.rotation_offsets
+        ).as_rotvec() if len(self.rotation_bodies) else np.zeros((0, 3))
+        residual = np.concatenate([position_error.ravel(), (rotation_error*self.rotation_weights[:, None]).ravel()])
+        if not with_jacobian:
+            return residual, None, None
         projection = kin.projection()
-        residuals, jacobians = [], []
-        for obj, target in zip(self.position_objectives, position_targets):
-            body = self.body_ids[obj.link_index]
-            offset = np.asarray(obj.link_offset, dtype=float)
-            jp, _ = kin.body_jacobian(body, offset)
-            residuals.append((kin.body_point(body, offset)-target)*obj.weight)
-            jacobians.append((jp @ projection)*obj.weight)
-        for obj, target in zip(self.rotation_objectives, rotation_targets):
-            body = self.body_ids[obj.link_index]
-            rotation = Rotation.from_matrix(kin.data.xmat[body].reshape(3, 3)) * Rotation.from_quat(np.asarray(obj.link_offset_rotation))
-            goal = Rotation.from_quat(target)
-            error = (goal.inv()*rotation).as_rotvec()
-            _, jr = kin.body_jacobian(body, np.zeros(3))
-            residuals.append(error*obj.weight)
-            jacobians.append(_log_left_inverse(error) @ goal.as_matrix().T @ jr @ projection * obj.weight)
-        return np.concatenate(residuals), np.vstack(jacobians)
+        jacobians, angular = [], {}
+        for body, offset, weight in zip(self.position_bodies, self.position_offsets, self.position_weights):
+            jp, jr = kin.body_jacobian(int(body), offset)
+            angular[body] = jr
+            jacobians.append((jp @ projection)*weight)
+        for body, error, goal, weight in zip(self.rotation_bodies, rotation_error, target_rotations, self.rotation_weights):
+            if body not in angular:
+                _, angular[body] = kin.body_jacobian(int(body), np.zeros(3))
+            jacobians.append(_log_left_inverse(error) @ goal.T @ angular[body] @ projection * weight)
+        return residual, np.vstack(jacobians), projection
 
     def solve(self, state, iterations):
         import warp as wp
@@ -259,18 +285,23 @@ class ProjectedIKSolver:
         positions = [obj.target_positions.numpy() for obj in self.position_objectives]
         rotations = [obj.target_rotations.numpy() for obj in self.rotation_objectives]
         rows = self.joint_q.numpy()
+        self.last_iterations = []
         for env, row in enumerate(rows):
             q = self.kin.close(self._to_mujoco(row))
-            p, r = [t[env] for t in positions], [t[env] for t in rotations]
+            p = np.asarray([t[env] for t in positions])
+            r = Rotation.from_quat([t[env] for t in rotations]).as_matrix() if rotations else np.zeros((0, 3, 3))
             damping = .01
-            for _ in range(iterations):
-                error, jac = self.residual_jacobian(q, p, r)
+            stagnant = 0
+            used = 0
+            for used in range(1, iterations+1):
+                error, jac, projection = self._evaluate(q, p, r, with_jacobian=True)
+                cost = float(error@error)
                 step = -np.linalg.solve(jac.T@jac + damping*np.eye(jac.shape[1]), jac.T@error)
                 if np.linalg.norm(step) < 1e-7:
                     break
                 if np.linalg.norm(step) > .2:
                     step *= .2/np.linalg.norm(step)
-                tangent = self.kin.projection() @ step
+                tangent = projection @ step
                 if np.linalg.norm(tangent) > .3:
                     tangent *= .3/np.linalg.norm(tangent)
                 accepted = False
@@ -282,13 +313,18 @@ class ProjectedIKSolver:
                         candidate = self.kin.close(candidate)
                     except ValueError:
                         continue
-                    next_error, _ = self.residual_jacobian(candidate, p, r)
-                    if next_error@next_error < error@error:
+                    next_error, _, _ = self._evaluate(candidate, p, r, with_jacobian=False)
+                    next_cost = float(next_error@next_error)
+                    if next_cost < cost:
                         q, accepted = candidate, True
+                        stagnant = stagnant+1 if cost-next_cost <= self.cost_relative_tolerance*max(cost, 1e-12) else 0
                         damping = max(damping*.5, 1e-6)
                         break
                 if not accepted:
                     damping = min(damping*10, 1e6)
+                elif self.cost_relative_tolerance > 0 and stagnant >= self.cost_patience:
+                    break
+            self.last_iterations.append(used)
             rows[env] = self._from_mujoco(q, row)
             self.kin.forward(q)
             closure_error = self.kin.constraint_error()

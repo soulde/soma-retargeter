@@ -102,7 +102,7 @@ def test_real_parallel_rockers_affect_foot_with_ball_tangent_coordinates():
     np.testing.assert_allclose(projected[:3, column], (values[1]-values[0])/(2*eps), atol=3e-4)
 
 
-def test_adapter_pose_jacobian_and_optimizer_use_constrained_motor_response():
+def test_adapter_pose_jacobian_and_optimizer_use_constrained_motor_response(monkeypatch):
     import newton
     import warp as wp
     from scipy.spatial.transform import Rotation
@@ -127,6 +127,14 @@ def test_adapter_pose_jacobian_and_optimizer_use_constrained_motor_response():
         p = [np.array([.1, .05, -.5])]
         r = [Rotation.from_rotvec([.1, -.2, .3]).as_quat()]
         error, jac = solver.residual_jacobian(q, p, r)
+        # Line-search evaluation must preserve the exact residual while doing
+        # no projection/SVD or body-Jacobian calculations.
+        def forbidden(*args, **kwargs):
+            raise AssertionError("residual-only evaluation computed a Jacobian")
+        with monkeypatch.context() as patch:
+            patch.setattr(solver.kin, "projection", forbidden)
+            patch.setattr(solver.kin, "body_jacobian", forbidden)
+            np.testing.assert_allclose(solver.residual(q, p, r), error, atol=1e-12)
         solver.kin.forward(q)
         projection = solver.kin.projection()
         for column in range(len(solver.kin.controlled)):
