@@ -194,8 +194,27 @@ def test_adapter_pose_jacobian_and_optimizer_use_constrained_motor_response(monk
         motors = [int(solver.kin.model.joint(name).qposadr[0]) for name in active]
         assert np.linalg.norm(result[motors]-q[motors]) > 1e-3
 
+        # Output is float32, but a zero-iteration warm start must preserve
+        # the previous feasible float64 solution, not re-import its rounding.
+        solver.solve(model.state(), 0)
+        precise = solver.kin.data.qpos.copy()
+        solver.solve(model.state(), 0)
+        np.testing.assert_array_equal(solver.kin.data.qpos, precise)
 
-def test_short_bvh_pipeline_exports_closed_named_state_without_dynamics():
+        # Explicit external joint edits still invalidate the warm start.
+        changed = solver.joint_q.numpy()
+        src, _, _ = next(item for item in solver.mapping if item[1] == motors[0])
+        changed[0, src] += .001
+        wp.copy(solver.joint_q, wp.array(changed, dtype=wp.float32))
+        solver.solve(model.state(), 0)
+        assert solver.kin.data.qpos[motors[0]] == float(changed[0, src])
+
+
+@pytest.mark.parametrize("motion,start,frames", [
+    ("turn_walk_270_R_003__A237.bvh", 520, 8),
+    ("walk_forward_normal_004__A417.bvh", 0, 1000),
+])
+def test_short_bvh_pipeline_exports_closed_named_state_without_dynamics(motion, start, frames):
     import warp as wp
     from soma_retargeter.io.bvh import load_bvh
     from soma_retargeter.animation.animation_buffer import AnimationBuffer
@@ -204,18 +223,18 @@ def test_short_bvh_pipeline_exports_closed_named_state_without_dynamics():
     from soma_retargeter.utils.space_conversion_utils import get_view_transform_for_source
 
     package = Path(__file__).parents[2] / "soma-parallel"
-    source_path = Path("/home/jvwei/datasets/soma_uniform/walk/turn_walk_270_R_003__A237.bvh")
+    source_path = Path("/home/jvwei/datasets/soma_uniform/walk") / motion
     if not package.exists() or not source_path.exists():
         pytest.skip("local parallel assets/BVH fixture unavailable")
     with wp.ScopedDevice("cpu"):
         register_robots_path(str(package))
         skeleton, source = load_bvh(str(source_path))
-        short = AnimationBuffer(skeleton, 8, source.sample_rate, source.local_transforms[520:528].copy())
+        short = AnimationBuffer(skeleton, frames, source.sample_rate, source.local_transforms[start:start+frames].copy())
         pipeline = SomaRetargetingPipeline(skeleton, "soma", "parallel_closed_chain_16dof")
         pipeline.add_input_motions([short], [get_view_transform_for_source("soma", "Mujoco")], True)
         output = pipeline.execute()[0]
         rows = np.asarray(output.data)
-        assert rows.shape == (8, pipeline.ik_model.joint_coord_count)
+        assert rows.shape == (frames, pipeline.ik_model.joint_coord_count)
         assert np.isfinite(rows).all()
         assert not pipeline.post_processing_enabled
         xml = package / "soma_parallel/configs/parallel/mjcf_close/xpang_urdf_aligned.xml"

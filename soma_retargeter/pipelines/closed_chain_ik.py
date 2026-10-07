@@ -222,6 +222,10 @@ class ProjectedIKSolver:
             raise ValueError("cost tolerance must be finite/nonnegative and patience positive")
         self.last_iterations = []
         self.last_residual = 0.
+        # Public Newton buffers are float32. Keep feasible solver states in
+        # float64, and only reuse them while the public row is unchanged.
+        self._warm_q = [None] * num_envs
+        self._warm_rows = [None] * num_envs
 
     def _to_mujoco(self, row):
         q = self.kin.model.qpos0.copy()
@@ -289,7 +293,9 @@ class ProjectedIKSolver:
         rows = self.joint_q.numpy()
         self.last_iterations = []
         for env, row in enumerate(rows):
-            q = self.kin.close(self._to_mujoco(row))
+            unchanged = self._warm_rows[env] is not None and np.array_equal(row, self._warm_rows[env])
+            initial = self._warm_q[env] if unchanged else self._to_mujoco(row)
+            q = self.kin.close(initial)
             p = np.asarray([t[env] for t in positions])
             r = Rotation.from_quat([t[env] for t in rotations]).as_matrix() if rotations else np.zeros((0, 3, 3))
             damping = .01
@@ -328,6 +334,8 @@ class ProjectedIKSolver:
                     break
             self.last_iterations.append(used)
             rows[env] = self._from_mujoco(q, row)
+            self._warm_q[env] = q.copy()
+            self._warm_rows[env] = rows[env].copy()
             self.kin.forward(q)
             closure_error = self.kin.constraint_error()
             self.last_residual = max(self.last_residual, float(np.max(np.abs(closure_error))) if len(closure_error) else 0.)
