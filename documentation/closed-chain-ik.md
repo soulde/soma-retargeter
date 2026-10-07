@@ -44,3 +44,7 @@ PYTHONPATH=$PWD OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python scripts/benchmar
 ```
 
 Already-running processes keep their imported solver code; the optimization takes effect on the next launch.
+
+Limited scalar and ball joint indices are also cached. Scalar clipping and ball-angle checks run in batches; range values remain live so changes to `model.jnt_range` are respected. Closure input validation reuses its clipped state instead of computing limits twice. Joint topology and limited flags must remain unchanged after constructing the solver.
+
+A same-process comparison against `9deb0af` on the same 32-frame clip measured 2.44 versus 1.49 seconds (19.27 versus 31.50 processed frames/s). Maximum exported foot position and rotation differences were both zero, with unchanged tracking RMSE and closure residual. Compare this incremental optimization using `--baseline-commit 9deb0af` in the benchmark command above.

@@ -50,6 +50,11 @@ class ConstrainedKinematics:
             self.site_pairs.append((int(model.eq_obj1id[i]), int(model.eq_obj2id[i])))
         if self.site_pairs and not self.passive:
             raise ValueError("closed-chain IK requires passive coordinates")
+        scalar = np.isin(model.jnt_type, [mujoco.mjtJoint.mjJNT_HINGE, mujoco.mjtJoint.mjJNT_SLIDE])
+        self.scalar_joints = np.flatnonzero(model.jnt_limited & scalar)
+        self.scalar_qpos = model.jnt_qposadr[self.scalar_joints].copy()
+        self.ball_joints = np.flatnonzero(model.jnt_limited & (model.jnt_type == mujoco.mjtJoint.mjJNT_BALL))
+        self.ball_qpos = model.jnt_qposadr[self.ball_joints, None] + np.arange(4)
 
     def forward(self, qpos):
         if not np.isfinite(qpos).all():
@@ -73,30 +78,27 @@ class ConstrainedKinematics:
 
     def limit(self, qpos):
         result = qpos.copy()
-        for j in range(self.model.njnt):
-            if self.model.jnt_limited[j] and self.model.jnt_type[j] in (
-                mujoco.mjtJoint.mjJNT_HINGE, mujoco.mjtJoint.mjJNT_SLIDE
-            ):
-                index = self.model.jnt_qposadr[j]
-                result[index] = np.clip(result[index], *self.model.jnt_range[j])
-            elif self.model.jnt_limited[j] and self.model.jnt_type[j] == mujoco.mjtJoint.mjJNT_BALL:
-                index = self.model.jnt_qposadr[j]
-                quaternion = result[index:index+4]
-                rotation = Rotation.from_quat(quaternion[[1, 2, 3, 0]])
-                vector = rotation.as_rotvec()
-                angle = np.linalg.norm(vector)
-                upper = self.model.jnt_range[j, 1]
-                if angle > upper:
-                    limited = Rotation.from_rotvec(vector*(upper/angle)).as_quat()
-                    result[index:index+4] = limited[[3, 0, 1, 2]]
+        if len(self.scalar_joints):
+            bounds = self.model.jnt_range[self.scalar_joints]
+            result[self.scalar_qpos] = np.clip(result[self.scalar_qpos], bounds[:, 0], bounds[:, 1])
+        if len(self.ball_joints):
+            quaternion = result[self.ball_qpos]
+            vector = Rotation.from_quat(quaternion[:, [1, 2, 3, 0]]).as_rotvec()
+            angle = np.linalg.norm(vector, axis=1)
+            upper = self.model.jnt_range[self.ball_joints, 1]
+            outside = angle > upper
+            if np.any(outside):
+                limited = Rotation.from_rotvec(vector[outside]*(upper[outside]/angle[outside])[:, None]).as_quat()
+                result[self.ball_qpos[outside]] = limited[:, [3, 0, 1, 2]]
         return result
 
     def close(self, qpos):
         """Solve only passive coordinates, preserving prescribed motor/root state."""
         q = np.asarray(qpos, dtype=float).copy()
-        if not np.allclose(self.limit(q), q, atol=1e-6, rtol=0):
+        limited = self.limit(q)
+        if not np.allclose(limited, q, atol=1e-6, rtol=0):
             raise ValueError("closure input violates scalar joint limits")
-        q = self.limit(q)
+        q = limited
         for _ in range(self.closure_iterations):
             self.forward(q)
             error = self.constraint_error()

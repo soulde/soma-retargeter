@@ -51,6 +51,34 @@ def test_serial_without_constraints_degenerates_to_selected_tree_columns(tmp_pat
     np.testing.assert_allclose(jac @ kin.projection(), jac[:, :1])
 
 
+def test_limits_preserve_input_and_apply_live_scalar_and_ball_ranges():
+    from scipy.spatial.transform import Rotation
+
+    model = mujoco.MjModel.from_xml_string('''<mujoco><compiler angle="radian"/>
+      <worldbody><body><joint name="motor" range="-.5 .5"/>
+      <geom size=".1"/><body><joint name="ball" type="ball" range="0 .4"/>
+      <geom size=".1"/></body></body></worldbody></mujoco>''')
+    kin = ConstrainedKinematics(model, ["motor"])
+    for angle in [0., .2, .4, .9, 3.141592653589793]:
+        for sign in [-1., 1.]:
+            q = model.qpos0.copy()
+            q[0] = .8
+            q[1:] = sign * Rotation.from_rotvec([angle, 0., 0.]).as_quat()[[3, 0, 1, 2]]
+            original = q.copy()
+            result = kin.limit(q)
+            np.testing.assert_array_equal(q, original)
+            assert result[0] == .5
+            rotation = Rotation.from_quat(result[1:][[1, 2, 3, 0]])
+            np.testing.assert_allclose(rotation.as_rotvec(), [min(angle, .4), 0., 0.], atol=1e-14)
+            if angle <= .4:
+                np.testing.assert_array_equal(result[1:], q[1:])
+    model.jnt_range[0] = [-.1, .1]
+    model.jnt_range[1, 1] = .1
+    result = kin.limit(q)
+    assert result[0] == .1
+    assert Rotation.from_quat(result[1:][[1, 2, 3, 0]]).magnitude() == pytest.approx(.1)
+
+
 def test_infeasible_passive_limit_is_reported_instead_of_exporting_bad_closure(tmp_path):
     kin = mechanism(tmp_path)
     kin.model.jnt_range[1] = [-.1, .1]
