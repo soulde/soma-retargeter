@@ -85,7 +85,7 @@ class BasePass:
         self._ik_iterations = ik_iterations
         self._state = state
 
-        if wp.get_device().is_cuda:
+        if wp.get_device().is_cuda and getattr(ik_solver, "supports_cuda_graph", True):
             with wp.ScopedCapture() as cap:
                 self._gpu_step()
             self._graph = cap.graph
@@ -176,4 +176,3 @@ class PostProcessPass:
         wp.copy(self._joint_q, self._limb_stabilizer.current_state())
         wp.copy(self._model.joint_q, self._joint_q.flatten())
         newton.eval_fk(self._model, self._model.joint_q, self._model.joint_qd, self._state)
-

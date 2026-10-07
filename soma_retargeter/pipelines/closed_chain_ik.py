@@ -1,0 +1,293 @@
+"""Position-level closed-chain IK with tangent-space constraint projection.
+
+MuJoCo supplies analytic tree Jacobians, not dynamics. Only the independent
+coordinates are optimized; passive coordinates are solved before each cost
+evaluation. No previous-frame penalty is used.
+"""
+
+from __future__ import annotations
+
+import mujoco
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+
+def _pinv(matrix, damping):
+    u, s, vt = np.linalg.svd(matrix, full_matrices=False)
+    gains = s / (s*s + damping*damping)
+    return (vt.T * gains) @ u.T
+
+
+class ConstrainedKinematics:
+    def __init__(self, model, active_joint_names, *, tolerance=1e-8,
+                 closure_iterations=80, damping=1e-8):
+        self.model = model
+        self.data = mujoco.MjData(model)
+        self.tolerance = float(tolerance)
+        self.closure_iterations = int(closure_iterations)
+        self.damping = float(damping)
+        if (not np.isfinite(self.tolerance) or not np.isfinite(self.damping)
+                or self.tolerance <= 0 or self.closure_iterations < 1 or self.damping <= 0):
+            raise ValueError("closure settings must be positive")
+        if len(set(active_joint_names)) != len(active_joint_names):
+            raise ValueError("active_joint_names must be unique")
+        self.controlled = []
+        for jid in range(model.njnt):
+            if model.jnt_type[jid] == mujoco.mjtJoint.mjJNT_FREE:
+                self.controlled.extend(range(int(model.jnt_dofadr[jid]), int(model.jnt_dofadr[jid])+6))
+        for name in active_joint_names:
+            joint = model.joint(name)
+            if joint.type not in (mujoco.mjtJoint.mjJNT_HINGE, mujoco.mjtJoint.mjJNT_SLIDE):
+                raise ValueError(f"active joint {name} must be scalar")
+            self.controlled.append(int(joint.dofadr[0]))
+        self.passive = [i for i in range(model.nv) if i not in self.controlled]
+        self.site_pairs = []
+        for i in range(model.neq):
+            if not model.eq_active0[i]:
+                continue
+            if model.eq_type[i] != mujoco.mjtEq.mjEQ_CONNECT or model.eq_objtype[i] != mujoco.mjtObj.mjOBJ_SITE:
+                raise ValueError("projected IK currently requires site-based connect equalities")
+            self.site_pairs.append((int(model.eq_obj1id[i]), int(model.eq_obj2id[i])))
+        if self.site_pairs and not self.passive:
+            raise ValueError("closed-chain IK requires passive coordinates")
+
+    def forward(self, qpos):
+        if not np.isfinite(qpos).all():
+            raise ValueError("non-finite joint state")
+        self.data.qpos[:] = qpos
+        mujoco.mj_kinematics(self.model, self.data)
+        mujoco.mj_comPos(self.model, self.data)
+
+    def constraint_error(self):
+        return np.concatenate([self.data.site_xpos[a]-self.data.site_xpos[b]
+                               for a, b in self.site_pairs]) if self.site_pairs else np.zeros(0)
+
+    def constraint_jacobian(self):
+        rows = []
+        for a, b in self.site_pairs:
+            ja, jb = np.zeros((3, self.model.nv)), np.zeros((3, self.model.nv))
+            mujoco.mj_jacSite(self.model, self.data, ja, None, a)
+            mujoco.mj_jacSite(self.model, self.data, jb, None, b)
+            rows.append(ja-jb)
+        return np.vstack(rows) if rows else np.zeros((0, self.model.nv))
+
+    def limit(self, qpos):
+        result = qpos.copy()
+        for j in range(self.model.njnt):
+            if self.model.jnt_limited[j] and self.model.jnt_type[j] in (
+                mujoco.mjtJoint.mjJNT_HINGE, mujoco.mjtJoint.mjJNT_SLIDE
+            ):
+                index = self.model.jnt_qposadr[j]
+                result[index] = np.clip(result[index], *self.model.jnt_range[j])
+            elif self.model.jnt_limited[j] and self.model.jnt_type[j] == mujoco.mjtJoint.mjJNT_BALL:
+                index = self.model.jnt_qposadr[j]
+                quaternion = result[index:index+4]
+                rotation = Rotation.from_quat(quaternion[[1, 2, 3, 0]])
+                vector = rotation.as_rotvec()
+                angle = np.linalg.norm(vector)
+                upper = self.model.jnt_range[j, 1]
+                if angle > upper:
+                    limited = Rotation.from_rotvec(vector*(upper/angle)).as_quat()
+                    result[index:index+4] = limited[[3, 0, 1, 2]]
+        return result
+
+    def close(self, qpos):
+        """Solve only passive coordinates, preserving prescribed motor/root state."""
+        q = np.asarray(qpos, dtype=float).copy()
+        if not np.allclose(self.limit(q), q, atol=1e-6, rtol=0):
+            raise ValueError("closure input violates scalar joint limits")
+        q = self.limit(q)
+        for _ in range(self.closure_iterations):
+            self.forward(q)
+            error = self.constraint_error()
+            if not len(error) or np.max(np.abs(error)) <= self.tolerance:
+                return q
+            jac = self.constraint_jacobian()[:, self.passive]
+            step = -_pinv(jac, self.damping) @ error
+            if np.linalg.norm(step) > .3:
+                step *= .3/np.linalg.norm(step)
+            tangent = np.zeros(self.model.nv)
+            tangent[self.passive] = step
+            accepted = False
+            for scale in (1., .5, .25, .125, .0625, .03125):
+                candidate = q.copy()
+                mujoco.mj_integratePos(self.model, candidate, tangent, scale)
+                candidate = self.limit(candidate)
+                self.forward(candidate)
+                if np.linalg.norm(self.constraint_error()) < np.linalg.norm(error):
+                    q, accepted = candidate, True
+                    break
+            if not accepted:
+                break
+        self.forward(q)
+        raise ValueError(f"closure did not converge: residual={np.max(np.abs(self.constraint_error())):.6g}m")
+
+    def projection(self):
+        """Return T mapping independent tangent increments to the full tangent."""
+        result = np.zeros((self.model.nv, len(self.controlled)))
+        result[self.controlled, np.arange(len(self.controlled))] = 1.
+        if self.site_pairs:
+            c = self.constraint_jacobian()
+            result[self.passive] = -_pinv(c[:, self.passive], self.damping) @ c[:, self.controlled]
+        return result
+
+    def body_point(self, body, local_point):
+        return self.data.xpos[body] + self.data.xmat[body].reshape(3, 3) @ local_point
+
+    def body_jacobian(self, body, local_point):
+        jp, jr = np.zeros((3, self.model.nv)), np.zeros((3, self.model.nv))
+        mujoco.mj_jac(self.model, self.data, jp, jr, self.body_point(body, local_point), body)
+        return jp, jr
+
+
+def _log_left_inverse(vector):
+    x, y, z = vector
+    skew = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    angle = np.linalg.norm(vector)
+    coefficient = 1/12 if angle < 1e-5 else (1-.5*angle/np.tan(.5*angle))/(angle*angle)
+    return np.eye(3) - .5*skew + coefficient*(skew@skew)
+
+
+class ProjectedIKSolver:
+    """Adapter for BasePass. Target buffers and output retain Newton's layout.
+
+    Analytic MuJoCo evaluation runs on CPU; target preparation and Newton state
+    may be on CUDA. This adapter cannot be captured in a CUDA graph.
+    """
+    supports_cuda_graph = False
+
+    def __init__(self, ik_model, num_envs, model, position_objectives,
+                 rotation_objectives, reference_joint_q, xml_path, config):
+        import warp as wp
+
+        spec = mujoco.MjSpec.from_file(str(xml_path))
+        mj_model = spec.compile()
+        if not np.any(mj_model.jnt_type == mujoco.mjtJoint.mjJNT_FREE):
+            spec.body("pelvis").add_freejoint(name="root")
+            mj_model = spec.compile()
+        self.kin = ConstrainedKinematics(
+            mj_model, config["active_joint_names"],
+            tolerance=config.get("tolerance_m", 1e-8),
+            closure_iterations=config.get("closure_iterations", 80),
+            damping=config.get("projection_damping", 1e-8),
+        )
+        self.model = model
+        self.ik_model = ik_model
+        self.num_envs = num_envs
+        self.position_objectives = position_objectives
+        self.rotation_objectives = rotation_objectives
+        objectives = [*position_objectives, *rotation_objectives]
+        for index, objective in enumerate(objectives):
+            objective.set_batch_layout(3*len(objectives), 3*index, num_envs)
+            objective.bind_device(model.device)
+        self.joint_q = wp.empty((num_envs, ik_model.joint_coord_count), dtype=wp.float32, device=model.device)
+        if reference_joint_q is None:
+            wp.copy(self.joint_q, model.joint_q)
+        else:
+            for env in range(num_envs):
+                wp.copy(self.joint_q[env], reference_joint_q)
+        self.mapping = []
+        starts = ik_model.joint_q_start.numpy()
+        for i, label in enumerate(ik_model.joint_label):
+            jid = mujoco.mj_name2id(mj_model, mujoco.mjtObj.mjOBJ_JOINT, label.rsplit("/", 1)[-1])
+            if jid >= 0:
+                kind = mj_model.jnt_type[jid]
+                width = 7 if kind == mujoco.mjtJoint.mjJNT_FREE else 4 if kind == mujoco.mjtJoint.mjJNT_BALL else 1
+                if starts[i+1]-starts[i] != width:
+                    raise ValueError(f"Newton/MuJoCo joint width mismatch: {label}")
+                self.mapping.append((int(starts[i]), int(mj_model.jnt_qposadr[jid]), width))
+        if len(self.mapping) != mj_model.njnt:
+            raise ValueError("Newton and MuJoCo named joints do not match")
+        self.body_ids = [mujoco.mj_name2id(mj_model, mujoco.mjtObj.mjOBJ_BODY, label.rsplit("/", 1)[-1])
+                         for label in ik_model.body_label]
+        if any(self.body_ids[obj.link_index] < 0 for obj in [*position_objectives, *rotation_objectives]):
+            raise ValueError("IK effector body is missing from MuJoCo")
+        self.last_residual = 0.
+
+    def _to_mujoco(self, row):
+        q = self.kin.model.qpos0.copy()
+        for src, dst, width in self.mapping:
+            segment = row[src:src+width]
+            if width == 7:
+                segment = segment[[0, 1, 2, 6, 3, 4, 5]]
+            elif width == 4:
+                segment = segment[[3, 0, 1, 2]]
+            q[dst:dst+width] = segment
+        return q
+
+    def _from_mujoco(self, q, row):
+        row = row.copy()
+        for dst, src, width in self.mapping:
+            segment = q[src:src+width]
+            if width == 7:
+                segment = segment[[0, 1, 2, 4, 5, 6, 3]]
+            elif width == 4:
+                segment = segment[[1, 2, 3, 0]]
+            row[dst:dst+width] = segment
+        return row
+
+    def residual_jacobian(self, q, position_targets, rotation_targets):
+        kin = self.kin
+        kin.forward(q)
+        projection = kin.projection()
+        residuals, jacobians = [], []
+        for obj, target in zip(self.position_objectives, position_targets):
+            body = self.body_ids[obj.link_index]
+            offset = np.asarray(obj.link_offset, dtype=float)
+            jp, _ = kin.body_jacobian(body, offset)
+            residuals.append((kin.body_point(body, offset)-target)*obj.weight)
+            jacobians.append((jp @ projection)*obj.weight)
+        for obj, target in zip(self.rotation_objectives, rotation_targets):
+            body = self.body_ids[obj.link_index]
+            rotation = Rotation.from_matrix(kin.data.xmat[body].reshape(3, 3)) * Rotation.from_quat(np.asarray(obj.link_offset_rotation))
+            goal = Rotation.from_quat(target)
+            error = (goal.inv()*rotation).as_rotvec()
+            _, jr = kin.body_jacobian(body, np.zeros(3))
+            residuals.append(error*obj.weight)
+            jacobians.append(_log_left_inverse(error) @ goal.as_matrix().T @ jr @ projection * obj.weight)
+        return np.concatenate(residuals), np.vstack(jacobians)
+
+    def solve(self, state, iterations):
+        import warp as wp
+        import newton
+
+        positions = [obj.target_positions.numpy() for obj in self.position_objectives]
+        rotations = [obj.target_rotations.numpy() for obj in self.rotation_objectives]
+        rows = self.joint_q.numpy()
+        for env, row in enumerate(rows):
+            q = self.kin.close(self._to_mujoco(row))
+            p, r = [t[env] for t in positions], [t[env] for t in rotations]
+            damping = .01
+            for _ in range(iterations):
+                error, jac = self.residual_jacobian(q, p, r)
+                step = -np.linalg.solve(jac.T@jac + damping*np.eye(jac.shape[1]), jac.T@error)
+                if np.linalg.norm(step) < 1e-7:
+                    break
+                if np.linalg.norm(step) > .2:
+                    step *= .2/np.linalg.norm(step)
+                tangent = self.kin.projection() @ step
+                if np.linalg.norm(tangent) > .3:
+                    tangent *= .3/np.linalg.norm(tangent)
+                accepted = False
+                for scale in (1., .5, .25, .125, .0625):
+                    candidate = q.copy()
+                    mujoco.mj_integratePos(self.kin.model, candidate, tangent, scale)
+                    candidate = self.kin.limit(candidate)
+                    try:
+                        candidate = self.kin.close(candidate)
+                    except ValueError:
+                        continue
+                    next_error, _ = self.residual_jacobian(candidate, p, r)
+                    if next_error@next_error < error@error:
+                        q, accepted = candidate, True
+                        damping = max(damping*.5, 1e-6)
+                        break
+                if not accepted:
+                    damping = min(damping*10, 1e6)
+            rows[env] = self._from_mujoco(q, row)
+            self.kin.forward(q)
+            closure_error = self.kin.constraint_error()
+            self.last_residual = max(self.last_residual, float(np.max(np.abs(closure_error))) if len(closure_error) else 0.)
+        wp.copy(self.joint_q, wp.array(rows, dtype=wp.float32, device=self.joint_q.device))
+        wp.copy(self.model.joint_q, self.joint_q.flatten())
+        newton.eval_fk(self.model, self.model.joint_q, self.model.joint_qd, state)

@@ -107,6 +107,10 @@ class SomaRetargetingPipeline:
         self.joint_limit_weight = retargeter_config.get('joint_limit_weight', _DEFAULT_JOINT_LIMIT_OBJECTIVE_WEIGHT)
         self.smooth_joint_filter_weight = retargeter_config.get('smooth_joint_filter_weight', _DEFAULT_SMOOTH_JOINT_FILTER_OBJECTIVE_WEIGHT)
         self.post_processing_enabled = retargeter_config.get('enable_post_processing', True)
+        self.closed_chain_ik_config = retargeter_config.get('closed_chain_ik')
+        if self.closed_chain_ik_config and self.post_processing_enabled:
+            raise ValueError("Projected closed-chain IK requires enable_post_processing=false; "
+                             "the unconstrained limb pass would invalidate closure")
         self.self_penetration_weight = retargeter_config.get('self_penetration_weight', _DEFAULT_SELF_PENETRATION_OBJECTIVE_WEIGHT)
         self.self_penetration_sub_step_count = retargeter_config.get('self_penetration_sub_step_count', _DEFAULT_SELF_PENETRATION_SUB_STEP_COUNT)
         self.smooth_joint_filter_coord_masks = None
@@ -470,12 +474,22 @@ class SomaRetargetingPipeline:
 
         num_frames_to_remove = self.num_initialization_frames + self.num_stabilization_frames
 
-        base_ik_solver = BaseIKSolver(
-            self.ik_model, num_envs, model,
-            position_objectives=position_objectives,
-            rotation_objectives=rotation_objectives,
-            extra_objectives=extra_objectives,
-            reference_joint_q=self.human_robot_scaler.reference_joint_q)
+        if self.closed_chain_ik_config:
+            from soma_retargeter.pipelines.closed_chain_ik import ProjectedIKSolver
+            base_ik_solver = ProjectedIKSolver(
+                self.ik_model, num_envs, model,
+                position_objectives, rotation_objectives,
+                self.human_robot_scaler.reference_joint_q,
+                pipeline_utils.get_target_asset_path(self.target_type)["xml_path"],
+                self.closed_chain_ik_config)
+            print("[INFO] Closed-chain projected IK: analytic MuJoCo Jacobians on CPU, no dynamics")
+        else:
+            base_ik_solver = BaseIKSolver(
+                self.ik_model, num_envs, model,
+                position_objectives=position_objectives,
+                rotation_objectives=rotation_objectives,
+                extra_objectives=extra_objectives,
+                reference_joint_q=self.human_robot_scaler.reference_joint_q)
 
         # shared joint_q written by every pass; all later passes hold a reference to this buffer
         joint_q = wp.clone(base_ik_solver.joint_q)
@@ -531,8 +545,9 @@ class SomaRetargetingPipeline:
                         continue
                     wp.copy(joint_q_frames_wp[env][frame - num_frames_to_remove], joint_q[env])
         #clamp
-        for env in range(num_envs):
-            self.joint_limit_clamper.apply(joint_q_frames_wp[env])
+        if not self.closed_chain_ik_config:
+            for env in range(num_envs):
+                self.joint_limit_clamper.apply(joint_q_frames_wp[env])
 
         return [CSVAnimationBuffer.create_from_raw_data(joint_q_frames_wp[i].numpy(), self.input_sample_rates[i])
             for i in range(num_envs)]
