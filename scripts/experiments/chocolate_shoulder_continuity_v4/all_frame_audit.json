@@ -1,0 +1,138 @@
+{
+  "dance2_subject1": {
+    "baseline": {
+      "position_cm": {
+        "Arm": {
+          "mean": 3.6863493425277003,
+          "max": 15.051332788466427,
+          "p95": 5.510182555723456
+        },
+        "ForeArm": {
+          "mean": 2.0621475562074876,
+          "max": 18.4974074386654,
+          "p95": 5.201263107578915
+        },
+        "Hand": {
+          "mean": 1.1343684611750169,
+          "max": 14.278739675806348,
+          "p95": 3.0988139622207727
+        },
+        "Foot": {
+          "mean": 0.5060479349775788,
+          "max": 4.410295867053829,
+          "p95": 1.1658395499021705
+        }
+      },
+      "step_max_deg": 57.77031707763672,
+      "steps_over_60": 0,
+      "limit_violations": 0,
+      "frames": 6771,
+      "finite": true,
+      "arm_step_max_deg": 57.77031707763672
+    },
+    "trajectory": {
+      "position_cm": {
+        "Arm": {
+          "mean": 3.6863493425277003,
+          "max": 15.051332788466427,
+          "p95": 5.510182555723456
+        },
+        "ForeArm": {
+          "mean": 3.2150612973964914,
+          "max": 13.536814119285493,
+          "p95": 6.5118814058322325
+        },
+        "Hand": {
+          "mean": 3.2416502946996695,
+          "max": 17.798461707826572,
+          "p95": 7.513898408881353
+        },
+        "Foot": {
+          "mean": 0.5060479349775788,
+          "max": 4.410295867053829,
+          "p95": 1.1658395499021705
+        }
+      },
+      "step_max_deg": 31.175668716430664,
+      "steps_over_60": 0,
+      "limit_violations": 0,
+      "frames": 6771,
+      "finite": true,
+      "arm_step_max_deg": 18.90508460998535
+    },
+    "export50": {
+      "frames": 11284,
+      "fps": 50,
+      "finite": true,
+      "path": "/home/jvwei/datasets/lafan1_retargeted/chocolate_tuning/20261010_221348_shoulder_continuity_full/dance2_subject1/amp_npz50/dance2_subject1.npz"
+    }
+  },
+  "dance2_subject2": {
+    "baseline": {
+      "position_cm": {
+        "Arm": {
+          "mean": 4.041531203348279,
+          "max": 11.638030029848425,
+          "p95": 6.051279713254199
+        },
+        "ForeArm": {
+          "mean": 2.555015049027603,
+          "max": 17.146090359418707,
+          "p95": 5.809273697719976
+        },
+        "Hand": {
+          "mean": 1.3296856103558632,
+          "max": 25.396542759348122,
+          "p95": 3.1520178605426628
+        },
+        "Foot": {
+          "mean": 0.48964987865524345,
+          "max": 4.182527220931493,
+          "p95": 1.1434464634006871
+        }
+      },
+      "step_max_deg": 58.209266662597656,
+      "steps_over_60": 0,
+      "limit_violations": 0,
+      "frames": 6771,
+      "finite": true,
+      "arm_step_max_deg": 58.209266662597656
+    },
+    "trajectory": {
+      "position_cm": {
+        "Arm": {
+          "mean": 4.041531203348279,
+          "max": 11.638030029848425,
+          "p95": 6.051279713254199
+        },
+        "ForeArm": {
+          "mean": 3.313663849227883,
+          "max": 21.085362299071956,
+          "p95": 6.472305235565862
+        },
+        "Hand": {
+          "mean": 3.1134159798166348,
+          "max": 29.502931365193856,
+          "p95": 6.892023752183234
+        },
+        "Foot": {
+          "mean": 0.48964987865524345,
+          "max": 4.182527220931493,
+          "p95": 1.1434464634006871
+        }
+      },
+      "step_max_deg": 30.97106170654297,
+      "steps_over_60": 0,
+      "limit_violations": 0,
+      "frames": 6771,
+      "finite": true,
+      "arm_step_max_deg": 17.453182220458984
+    },
+    "export50": {
+      "frames": 11284,
+      "fps": 50,
+      "finite": true,
+      "path": "/home/jvwei/datasets/lafan1_retargeted/chocolate_tuning/20261010_221348_shoulder_continuity_full/dance2_subject2/amp_npz50/dance2_subject2.npz"
+    }
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "dance2_subject1": {
+    "Left_previous": {
+      "max_step_deg": 26.942014694213867,
+      "peak_s": 122.43333333333334,
+      "source_at_peak_deg": 22.62205427851224,
+      "max_second_difference_deg": 9.547359466552734,
+      "slow_source_fast_joint_events": []
+    },
+    "Left_candidate": {
+      "max_step_deg": 18.90508460998535,
+      "peak_s": 206.43333333333334,
+      "source_at_peak_deg": 27.569999086637925,
+      "max_second_difference_deg": 5.152425765991211,
+      "slow_source_fast_joint_events": []
+    },
+    "Right_previous": {
+      "max_step_deg": 21.249252319335938,
+      "peak_s": 44.233333333333334,
+      "source_at_peak_deg": 44.19497530053858,
+      "max_second_difference_deg": 10.298471450805664,
+      "slow_source_fast_joint_events": []
+    },
+    "Right_candidate": {
+      "max_step_deg": 14.249817848205566,
+      "peak_s": 193.46666666666667,
+      "source_at_peak_deg": 29.560100534894595,
+      "max_second_difference_deg": 5.489312648773193,
+      "slow_source_fast_joint_events": []
+    }
+  },
+  "dance2_subject2": {
+    "Left_previous": {
+      "max_step_deg": 24.40712547302246,
+      "peak_s": 162.56666666666666,
+      "source_at_peak_deg": 6.358292143241323,
+      "max_second_difference_deg": 9.73276138305664,
+      "slow_source_fast_joint_events": []
+    },
+    "Left_candidate": {
+      "max_step_deg": 15.891827583312988,
+      "peak_s": 60.733333333333334,
+      "source_at_peak_deg": 23.31324351055143,
+      "max_second_difference_deg": 5.028671741485596,
+      "slow_source_fast_joint_events": []
+    },
+    "Right_previous": {
+      "max_step_deg": 32.91844177246094,
+      "peak_s": 68.13333333333334,
+      "source_at_peak_deg": 2.8569941418382774,
+      "max_second_difference_deg": 11.909035682678223,
+      "slow_source_fast_joint_events": [
+        {
+          "start_s": 68.1,
+          "end_s": 68.2,
+          "peak_s": 68.13333333333334,
+          "step_deg": 32.91844177246094,
+          "source_local_step_deg": 2.8569941418382774
+        }
+      ]
+    },
+    "Right_candidate": {
+      "max_step_deg": 17.453182220458984,
+      "peak_s": 171.3,
+      "source_at_peak_deg": 6.677027795781152,
+      "max_second_difference_deg": 5.541787624359131,
+      "slow_source_fast_joint_events": []
+    }
+  }
+}

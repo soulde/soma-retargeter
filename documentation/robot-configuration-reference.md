@@ -218,6 +218,12 @@ General note on human joint offsets:
 
 The configurator's auto scale uses the current SOMA Hips height and the mapped robot-root height. It computes offsets from the current zero pose, current scale, and each mapped link. Therefore `human_scale_ratio`, `reference_joint_q`, and `human_joint_offsets` form one calibration set; changing one without recomputing or validating the others can make the target inconsistent.
 
+`human_joint_segment_scales` optionally assigns a positive length ratio to a mapped child joint. The target position is reconstructed from the corrected parent position and the source parent-to-child bone vector. Configure each segment in a chain to propagate the morphology adjustment to its distal effectors. For example, a `LeftForeArm` ratio adjusts upper-arm length, while a `LeftHand` ratio adjusts forearm length. This preserves bone direction through elbow rotation, unlike applying an upper-arm shortening translation in the elbow's rotating frame. Existing per-joint translation and world offsets remain additive; source effectors without segment scales keep their existing behavior.
+
+`human_joint_parent_anchors` optionally maps a child effector name to a three-component position in the calibrated orientation frame of its nearest mapped parent, in meters. For example, `"LeftArm": [-0.02, 0.22315, 0.235]` mounts the shoulder on the mapped chest. It follows torso rotation, rather than the arm's own rotation. The child keeps its original rotation target. Its local translation and world offset remain additive (parent world offset is subtracted before applying the child's world offset). Descendant segment scales propagate the corrected position while preserving source bone directions. Each anchored child must have a mapped parent; its vector must contain three finite numbers. An anchor and a segment scale on the same child are mutually exclusive. Use anchors for fixed robot mounting points; they deliberately suppress source motion at that attachment, such as clavicle motion that the robot cannot reproduce.
+
+`human_joint_world_offsets` optionally maps effector names to translations in the target world frame, in meters. A shared world translation on all joints of an arm preserves its segment lengths. A fixed world offset does not rotate with the torso.
+
 Only source joints present in `human_joint_offsets` become scaler effectors. Their nearest mapped source ancestors form the scaled effector hierarchy. This is why leaving unsupported anatomy unmapped is valid, but accidentally omitting a required foot or root mapping affects later IK and post-processing.
 
 ## The retargeter config
@@ -254,6 +260,7 @@ These are configurator defaults that demonstrate field placement, not optimized 
 
 ### Initialization and solver fields
 
+- `initialize_root_from_targets` — optional, default `false`. Initialize each motion’s floating root from its first mapped root-body position and rotation targets. Preserve articulated reference coordinates and account for root joint frame offsets. Requires one world-parent free joint with mapped position and rotation targets. Chocolate LAFAN1 enables this to avoid cold-start leg branches.
 - `num_initialization_frames` — number of source-zero-pose transition frames prepended before solving. Half transition the root; the remainder blend joint rotations.
 - `num_stabilization_frames` — additional first-pose hold frames after initialization. Both groups are removed from exported output.
 - `human_robot_scaler_config` — required path to the scaler, relative to the manifest directory.

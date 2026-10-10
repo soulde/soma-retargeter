@@ -97,6 +97,7 @@ class SomaRetargetingPipeline:
                 "'ik_match_table'. Please review it in the Robot Configurator."
             )
 
+        self.initialize_root_from_targets = retargeter_config.get('initialize_root_from_targets', False)
         self.ik_iterations = retargeter_config.get('ik_iterations', _DEFAULT_IK_SOLVER_ITERATIONS)
         self.joint_limit_weight = retargeter_config.get('joint_limit_weight', _DEFAULT_JOINT_LIMIT_OBJECTIVE_WEIGHT)
         self.smooth_joint_filter_weight = retargeter_config.get('smooth_joint_filter_weight', _DEFAULT_SMOOTH_JOINT_FILTER_OBJECTIVE_WEIGHT)
@@ -401,6 +402,38 @@ class SomaRetargetingPipeline:
         if self._needs_contact_processing() and self.auto_detect_contacts:
             self.detect_contacts(buffers, offsets, build_blenders=False)
 
+    def _initialize_root_joint_q(self, joint_q):
+        """Align each floating root to its first mapped body target, preserving joints."""
+        if not self.initialize_root_from_targets:
+            return
+        model = self.ik_model
+        joint_types = model.joint_type.numpy()
+        joint_parents = model.joint_parent.numpy()
+        roots = [i for i, kind in enumerate(joint_types)
+                 if kind == newton.JointType.FREE and joint_parents[i] == -1]
+        if len(roots) != 1:
+            raise ValueError("Root initialization requires exactly one floating root")
+        root = roots[0]
+        body = model.joint_child.numpy()[root]
+        positions = [i for i, (link, _) in enumerate(self.mapped_body_link_pos_data) if link == body]
+        rotations = [i for i, (link, _) in enumerate(self.mapped_body_link_rot_data) if link == body]
+        if not positions or not rotations:
+            raise ValueError("Floating root body needs both position and rotation targets")
+        values = joint_q.numpy().copy()
+        parent = wp.transform(*model.joint_X_p.numpy()[root])
+        child = wp.transform(*model.joint_X_c.numpy()[root])
+        start = model.joint_q_start.numpy()[root]
+        for env, targets in enumerate(self.input_targets):
+            pose = np.concatenate((targets[0, positions[0], :3], targets[0, rotations[0], 3:]))
+            norm = np.linalg.norm(pose[3:])
+            if not np.all(np.isfinite(pose)) or norm < 1e-8:
+                raise ValueError("Invalid floating root target pose")
+            pose[3:] /= norm
+            transform = wp.transform_multiply(wp.transform_inverse(parent),
+                wp.transform_multiply(wp.transform(*pose), child))
+            values[env, start:start + 7] = np.asarray(transform)
+        joint_q.assign(values)
+
     def execute(self):
         """Run the full IK retargeting pipeline and return one output buffer per environment.
 
@@ -427,6 +460,7 @@ class SomaRetargetingPipeline:
         print(f"[INFO]\t  Post-Processing Enabled: {self.post_processing_enabled}")
         print(f"[INFO]\t  Contact Processing Enabled: {self.contact_processing_enabled}")
         print(f"[INFO]\t  Initialization Pose: {self.initialization_pose is not None}")
+        print(f"[INFO]\t  Initialize Root From Targets: {self.initialize_root_from_targets}")
         print(f"[INFO]\t  Initialization Frame Count: {self.num_initialization_frames}")
         print(f"[INFO]\t  Constraint Stabilization Frame Count: {self.num_stabilization_frames}")
         print(f"[INFO]\t  IK Solver Iterations: {self.ik_iterations}")
@@ -464,6 +498,8 @@ class SomaRetargetingPipeline:
             rotation_objectives=rotation_objectives,
             extra_objectives=extra_objectives,
             reference_joint_q=self.human_robot_scaler.reference_joint_q)
+
+        self._initialize_root_joint_q(base_ik_solver.joint_q)
 
         # shared joint_q written by every pass; all later passes hold a reference to this buffer
         joint_q = wp.clone(base_ik_solver.joint_q)
