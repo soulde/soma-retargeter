@@ -1,0 +1,6 @@
+{
+  "artifact_root": "/home/jvwei/datasets/lafan1_retargeted/chocolate_tuning/20261010_221348_shoulder_continuity_full",
+  "model_sha256": "37bb2c3bba073a00dd9c3e0c02630f7be82c780bc7e5ea6ab615d757b70c92b7",
+  "verified_original_script_sha256": "2c7fad35e6f37edafb7e181b0dc8847c0ba18c4b1406c26757d6ad91a567d3b0",
+  "notes": "CLI adapter retains the verified objective and analytic Jacobian. CLI adapter not separately rerun; full original runs and audits are recorded."
+}

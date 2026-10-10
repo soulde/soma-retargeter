@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+import math
+
 import warp as wp
 
 import soma_retargeter.io.utils as utils
@@ -42,6 +44,52 @@ class HumanToRobotScaler:
         self.mapped_joint_parents = self._build_mapped_joint_parents(joint_indices)
         self.mapped_joint_indices = wp.array(joint_indices, dtype=wp.int32)
         self.mapped_joint_offsets = wp.array([human_joint_offsets[name] for name in self.mapped_joints], dtype=wp.transform)
+        # Optional translations in target world coordinates (meters). Using
+        # the same shift on an arm's effectors preserves both bone lengths.
+        world_offsets = config.get("human_joint_world_offsets", {})
+        unknown = set(world_offsets) - set(self.mapped_joints)
+        if unknown:
+            raise ValueError(f"World offsets reference unmapped joints: {sorted(unknown)}")
+        self.mapped_joint_world_offsets = wp.array(
+            [wp.vec3(*world_offsets.get(name, [0.0, 0.0, 0.0])) for name in self.mapped_joints],
+            dtype=wp.vec3)
+
+        # Optional morphology ratios along mapped parent-to-child segments.
+        # They use source bone directions, so elbow rotation cannot move the
+        # upper-arm shortening offset into the forearm bend plane.
+        segment_scales = config.get("human_joint_segment_scales", {})
+        unknown = set(segment_scales) - set(self.mapped_joints)
+        if unknown:
+            raise ValueError(f"Segment scales reference unmapped joints: {sorted(unknown)}")
+        for name, ratio in segment_scales.items():
+            if not float(ratio) > 0 or not float(ratio) < float("inf"):
+                raise ValueError(f"Invalid segment scale for {name}: {ratio}")
+            if self.mapped_joint_parents[self.mapped_joints.index(name)] < 0:
+                raise ValueError(f"Segment scale requires a mapped parent: {name}")
+        self.mapped_segment_scales = wp.array(
+            [float(segment_scales.get(name, -1.0)) for name in self.mapped_joints], dtype=wp.float32)
+        self.mapped_parent_indices = wp.array(self.mapped_joint_parents, dtype=wp.int32)
+
+        # Optional fixed mounts in the nearest mapped parent's calibrated frame.
+        # E.g. a robot shoulder is mounted on the torso, without a clavicle DOF.
+        anchors = config.get("human_joint_parent_anchors", {})
+        if not isinstance(anchors, dict):
+            raise ValueError("Parent anchors must be a joint-to-vector mapping")
+        unknown = set(anchors) - set(self.mapped_joints)
+        if unknown:
+            raise ValueError(f"Parent anchors reference unmapped joints: {sorted(unknown)}")
+        for name, vector in anchors.items():
+            if self.mapped_joint_parents[self.mapped_joints.index(name)] < 0:
+                raise ValueError(f"Parent anchor requires a mapped parent: {name}")
+            if name in segment_scales:
+                raise ValueError(f"Parent anchor and segment scale overlap: {name}")
+            if not isinstance(vector, (list, tuple)) or len(vector) != 3 or not all(
+                    isinstance(value, (int, float)) and math.isfinite(value) for value in vector):
+                raise ValueError(f"Invalid parent anchor for {name}: {vector}")
+        self.mapped_parent_anchors = wp.array(
+            [wp.vec3(*anchors.get(name, [0.0, 0.0, 0.0])) for name in self.mapped_joints], dtype=wp.vec3)
+        self.mapped_parent_anchor_enabled = wp.array(
+            [int(name in anchors) for name in self.mapped_joints], dtype=wp.int32)
 
     def effector_names(self):
         """
@@ -92,12 +140,17 @@ class HumanToRobotScaler:
             in_scale                : wp.float32,
             in_mapped_joint_indices : wp.array(dtype=wp.int32),
             in_mapped_joint_offsets : wp.array(dtype=wp.transform),
+            in_mapped_world_offsets : wp.array(dtype=wp.vec3),
+            in_segment_scales       : wp.array(dtype=wp.float32),
+            in_mapped_parents       : wp.array(dtype=wp.int32),
+            in_parent_anchors       : wp.array(dtype=wp.vec3),
+            in_parent_anchor_enabled: wp.array(dtype=wp.int32),
             in_scale_animation      : wp.bool,
             out_result              : wp.array(dtype=wp.transform)
         ):
            HumanToRobotScaler._compute_scaled_effectors(
                in_num_mapped_joints, in_global_pose, in_scale,
-               in_mapped_joint_indices, in_mapped_joint_offsets, in_scale_animation, out_result)
+               in_mapped_joint_indices, in_mapped_joint_offsets, in_mapped_world_offsets, in_segment_scales, in_mapped_parents, in_parent_anchors, in_parent_anchor_enabled, in_scale_animation, out_result)
 
         wp_global_pose = wp.array([wp.transform_identity()] * skeleton_instance.num_joints, dtype=wp.transform)
         wp.launch(
@@ -120,6 +173,11 @@ class HumanToRobotScaler:
                 self.human_scale_ratio,
                 self.mapped_joint_indices,
                 self.mapped_joint_offsets,
+                self.mapped_joint_world_offsets,
+                self.mapped_segment_scales,
+                self.mapped_parent_indices,
+                self.mapped_parent_anchors,
+                self.mapped_parent_anchor_enabled,
                 scale_animation
             ],
             outputs=[wp_effectors])
@@ -168,13 +226,18 @@ class HumanToRobotScaler:
             in_scale                : wp.float32,
             in_mapped_joint_indices : wp.array(dtype=wp.int32),
             in_mapped_joint_offsets : wp.array(dtype=wp.transform),
+            in_mapped_world_offsets : wp.array(dtype=wp.vec3),
+            in_segment_scales       : wp.array(dtype=wp.float32),
+            in_mapped_parents       : wp.array(dtype=wp.int32),
+            in_parent_anchors       : wp.array(dtype=wp.vec3),
+            in_parent_anchor_enabled: wp.array(dtype=wp.int32),
             in_scale_animation      : wp.bool,
             out_result              : wp.array2d(dtype=wp.transform)
         ):
             frame_idx = wp.tid()
             HumanToRobotScaler._compute_scaled_effectors(
                in_num_mapped_joints, in_global_pose[frame_idx], in_scale,
-               in_mapped_joint_indices, in_mapped_joint_offsets, in_scale_animation, out_result[frame_idx])
+               in_mapped_joint_indices, in_mapped_joint_offsets, in_mapped_world_offsets, in_segment_scales, in_mapped_parents, in_parent_anchors, in_parent_anchor_enabled, in_scale_animation, out_result[frame_idx])
 
         wp_global_poses = wp.empty(shape=(animation_buffer.num_frames, self.skeleton.num_joints), dtype=wp.transform)
         wp.launch(
@@ -197,6 +260,11 @@ class HumanToRobotScaler:
                 self.human_scale_ratio,
                 self.mapped_joint_indices,
                 self.mapped_joint_offsets,
+                self.mapped_joint_world_offsets,
+                self.mapped_segment_scales,
+                self.mapped_parent_indices,
+                self.mapped_parent_anchors,
+                self.mapped_parent_anchor_enabled,
                 scale_animation
             ],
             outputs=[wp_effectors])
@@ -260,6 +328,11 @@ class HumanToRobotScaler:
         in_scale                : wp.float32,
         in_mapped_joint_indices : wp.array(dtype=wp.int32),
         in_mapped_joint_offsets : wp.array(dtype=wp.transform),
+        in_mapped_world_offsets : wp.array(dtype=wp.vec3),
+        in_segment_scales       : wp.array(dtype=wp.float32),
+        in_mapped_parents       : wp.array(dtype=wp.int32),
+        in_parent_anchors       : wp.array(dtype=wp.vec3),
+        in_parent_anchor_enabled: wp.array(dtype=wp.int32),
         in_scale_animation      : wp.bool,
         out_result              : wp.array(dtype=wp.transform)
     ):
@@ -276,4 +349,19 @@ class HumanToRobotScaler:
 
             q = wp.mul(pose_tx.q, offset_tx.q)
             t = scaled_root_t + geocentric_scaled_t + wp.quat_rotate(q, offset_tx.p)
-            out_result[i] = wp.transform(t, q)
+            out_result[i] = wp.transform(t + in_mapped_world_offsets[i], q)
+
+        # Mapped joints follow skeleton order, with parents before children.
+        for i in range(in_num_mapped_joints):
+            ratio = in_segment_scales[i]
+            parent = in_mapped_parents[i]
+            if in_parent_anchor_enabled[i] != 0 and parent >= 0:
+                child_offset = wp.quat_rotate(out_result[i].q, in_mapped_joint_offsets[i].p)
+                delta = wp.quat_rotate(out_result[parent].q, in_parent_anchors[i]) + child_offset + in_mapped_world_offsets[i] - in_mapped_world_offsets[parent]
+                out_result[i] = wp.transform(out_result[parent].p + delta, out_result[i].q)
+            elif ratio > 0.0 and parent >= 0:
+                source_delta = in_global_pose[in_mapped_joint_indices[i]].p - in_global_pose[in_mapped_joint_indices[parent]].p
+                child_offset = wp.quat_rotate(out_result[i].q, in_mapped_joint_offsets[i].p)
+                parent_offset = wp.quat_rotate(out_result[parent].q, in_mapped_joint_offsets[parent].p)
+                delta = wp.cw_mul(source_delta, scale) * ratio + child_offset - parent_offset + in_mapped_world_offsets[i] - in_mapped_world_offsets[parent]
+                out_result[i] = wp.transform(out_result[parent].p + delta, out_result[i].q)

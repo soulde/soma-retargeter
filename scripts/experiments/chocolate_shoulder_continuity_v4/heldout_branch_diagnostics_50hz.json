@@ -1,0 +1,16 @@
+{
+  "run2_subject4__bend_plane50": {
+    "upper_direction_over90_frames": [],
+    "plane_reversals": 0,
+    "reversed_frames": [],
+    "upper_rotation_mean_deg": 12.37875272728409,
+    "upper_rotation_p95_deg": 20.827220828192075
+  },
+  "aiming2_subject5__bend_plane50": {
+    "upper_direction_over90_frames": [],
+    "plane_reversals": 0,
+    "reversed_frames": [],
+    "upper_rotation_mean_deg": 15.583782944219692,
+    "upper_rotation_p95_deg": 22.074443974183538
+  }
+}
