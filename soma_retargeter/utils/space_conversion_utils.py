@@ -61,7 +61,7 @@ def get_view_transform_for_source(source: str, facing_direction: str):
     SMPL-X and LAFAN1 loaders return their own skeletons normalized to the
     pipeline's Z-up frame.
     """
-    if source in ("lafan1", "smplx"):
+    if source in ("lafan1", "smplx", "g1php"):
         return wp.transform_identity()
     converter = SpaceConverter(get_facing_direction_type_from_str(facing_direction))
     return converter.transform(wp.transform_identity())

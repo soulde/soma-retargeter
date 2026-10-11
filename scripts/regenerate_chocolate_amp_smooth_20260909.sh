@@ -44,7 +44,8 @@ for csv in "${csv_files[@]}"; do
     python app/csv_to_npz.py "$csv" "$output" \
         --robot chocolate \
         --input-fps 120 \
-        --output-fps 50
+        --output-fps 50 \
+        --out-beyondmimic
 done
 
 npz_count=$(find "$NPZ_ROOT" -type f -name '*.npz' | wc -l)

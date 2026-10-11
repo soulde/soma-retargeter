@@ -138,6 +138,7 @@ class SomaRetargetingPipeline:
         self.limb_target_ik_names = {
             pipeline_utils.SourceType.SOMA: ["LeftFoot", "RightFoot", "LeftHand", "RightHand"],
             pipeline_utils.SourceType.LAFAN1: ["LeftFoot", "RightFoot", "LeftHand", "RightHand"],
+            pipeline_utils.SourceType.G1PHP: ["LeftFoot", "RightFoot", "LeftHand", "RightHand"],
             pipeline_utils.SourceType.SMPLX: ["left_ankle", "right_ankle", "left_wrist", "right_wrist"],
         }[self.source_type]
         self.limb_effector_indices = [

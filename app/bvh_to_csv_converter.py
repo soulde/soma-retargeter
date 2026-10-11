@@ -60,7 +60,7 @@ class Viewer:
         self.playback_total_time = 0.0
 
         retarget_target = config['retarget_target']
-        self.retarget_source_options = ['soma', 'smplx', 'lafan1']
+        self.retarget_source_options = ['soma', 'smplx', 'lafan1', 'g1php']
         configured_source = config.get('retarget_source', 'soma')
         if configured_source not in self.retarget_source_options:
             configured_source = 'soma'
