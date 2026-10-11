@@ -1,0 +1,842 @@
+{
+  "dance": {
+    "source": "/home/jvwei/datasets/KIT/572/dance_chacha15_stageii.npz",
+    "before": {
+      "frames": 696,
+      "fps": 50.0,
+      "finite": true,
+      "limit_violations": 0,
+      "plane_reversals": 0,
+      "upper_backwards": 0,
+      "arm_step_max_deg": 3.784810781478882,
+      "position_cm": {
+        "shoulder": {
+          "mean": 1.06344827436798,
+          "max": 3.0798537708951903
+        },
+        "elbow": {
+          "mean": 0.6433300530299363,
+          "max": 2.0094127503855312
+        },
+        "wrist": {
+          "mean": 0.6570194681451116,
+          "max": 2.5609463062883018
+        },
+        "ankle": {
+          "mean": 0.25338463426703467,
+          "max": 0.7592131439202991
+        }
+      }
+    },
+    "after": {
+      "frames": 696,
+      "fps": 50.0,
+      "finite": true,
+      "limit_violations": 0,
+      "plane_reversals": 0,
+      "upper_backwards": 0,
+      "arm_step_max_deg": 3.587493419647217,
+      "position_cm": {
+        "shoulder": {
+          "mean": 0.6123414055664221,
+          "max": 2.1979784766589368
+        },
+        "elbow": {
+          "mean": 0.36252043289821356,
+          "max": 1.2058751179503864
+        },
+        "wrist": {
+          "mean": 0.3953202827550948,
+          "max": 2.0572510203516714
+        },
+        "ankle": {
+          "mean": 0.206735416049964,
+          "max": 1.271392533215269
+        }
+      }
+    },
+    "full_body": {
+      "max_joint_step_deg": 3.587493419647217,
+      "max_waist_leg_step_deg": 2.864021062850952,
+      "peak_column": 28,
+      "peak_time_s": 0.7,
+      "max_root_rotation_step_deg": 1.1831216702739928,
+      "max_root_position_step_cm": 1.339056134223938,
+      "knee_plane_reversals": [],
+      "thigh_backwards": [],
+      "orientation_deg": {
+        "spine3": {
+          "before_mean": 0.8987113406991067,
+          "before_max": 3.1030895256453364,
+          "after_mean": 1.1749283401219872,
+          "after_max": 2.251067867791608
+        },
+        "pelvis": {
+          "before_mean": 3.690003620317847,
+          "before_max": 8.817404082352718,
+          "after_mean": 1.7245756562617367,
+          "after_max": 4.438173306437879
+        },
+        "left_ankle": {
+          "before_mean": 1.8107574363952508,
+          "before_max": 7.818216827075398,
+          "after_mean": 2.5339075280338603,
+          "after_max": 11.461898691876758
+        },
+        "right_ankle": {
+          "before_mean": 2.7034737114436878,
+          "before_max": 6.697014121482323,
+          "after_mean": 2.2184988964492627,
+          "after_max": 13.067283628138519
+        }
+      }
+    },
+    "solver": {
+      "status": 2,
+      "cost": 51.994624500226216,
+      "nfev": 7,
+      "optimality": 0.006989937662077895,
+      "max_root_translation_cm": 1.2002196930010995,
+      "max_root_rotation_deg": 2.628410503745314
+    },
+    "remaining_tradeoffs": {
+      "wrist_peak_delta_cm": -0.5036952859366304,
+      "arm_step_delta_deg": -0.19731736183166504
+    }
+  },
+  "kick": {
+    "source": "/home/jvwei/datasets/KIT/3/kick_high_left05_stageii.npz",
+    "before": {
+      "frames": 261,
+      "fps": 50.0,
+      "finite": true,
+      "limit_violations": 0,
+      "plane_reversals": 0,
+      "upper_backwards": 0,
+      "arm_step_max_deg": 6.228947639465332,
+      "position_cm": {
+        "shoulder": {
+          "mean": 1.8165806826750308,
+          "max": 9.786429333170162
+        },
+        "elbow": {
+          "mean": 1.262241069567703,
+          "max": 8.110342381834426
+        },
+        "wrist": {
+          "mean": 1.4010553619092863,
+          "max": 7.551848159282414
+        },
+        "ankle": {
+          "mean": 0.42934483976279186,
+          "max": 2.900772376829739
+        }
+      }
+    },
+    "after": {
+      "frames": 261,
+      "fps": 50.0,
+      "finite": true,
+      "limit_violations": 0,
+      "plane_reversals": 0,
+      "upper_backwards": 0,
+      "arm_step_max_deg": 5.81024694442749,
+      "position_cm": {
+        "shoulder": {
+          "mean": 1.0783271999564898,
+          "max": 8.384917391757424
+        },
+        "elbow": {
+          "mean": 0.7910482415175724,
+          "max": 5.34752951308526
+        },
+        "wrist": {
+          "mean": 1.016637882361332,
+          "max": 4.841837374801886
+        },
+        "ankle": {
+          "mean": 0.2877236397034678,
+          "max": 3.1042465011487765
+        }
+      }
+    },
+    "full_body": {
+      "max_joint_step_deg": 11.54738998413086,
+      "max_waist_leg_step_deg": 11.54738998413086,
+      "peak_column": 13,
+      "peak_time_s": 1.1,
+      "max_root_rotation_step_deg": 3.7541492838135144,
+      "max_root_position_step_cm": 1.4770842790603638,
+      "knee_plane_reversals": [],
+      "thigh_backwards": [],
+      "orientation_deg": {
+        "spine3": {
+          "before_mean": 1.8360149759125861,
+          "before_max": 15.476063075201264,
+          "after_mean": 1.8048150660025473,
+          "after_max": 9.166728758700009
+        },
+        "pelvis": {
+          "before_mean": 4.002341082243374,
+          "before_max": 35.13743666750835,
+          "after_mean": 2.6228677615889304,
+          "after_max": 19.305788438348173
+        },
+        "left_ankle": {
+          "before_mean": 2.7187711531296763,
+          "before_max": 18.402997037127427,
+          "after_mean": 2.423321267846898,
+          "after_max": 21.542082157971212
+        },
+        "right_ankle": {
+          "before_mean": 1.3718905837749302,
+          "before_max": 3.3779663544550633,
+          "after_mean": 1.5484757923482502,
+          "after_max": 8.79682816122938
+        }
+      }
+    },
+    "solver": {
+      "status": 2,
+      "cost": 79.12284128459494,
+      "nfev": 8,
+      "optimality": 0.051897052194789704,
+      "max_root_translation_cm": 2.6837769968045864,
+      "max_root_rotation_deg": 9.624855269016985
+    },
+    "remaining_tradeoffs": {
+      "wrist_peak_delta_cm": -2.7100107844805272,
+      "arm_step_delta_deg": -0.4187006950378418
+    }
+  },
+  "jump": {
+    "source": "/home/jvwei/datasets/KIT/3/jump_up01_stageii.npz",
+    "before": {
+      "frames": 134,
+      "fps": 50.0,
+      "finite": true,
+      "limit_violations": 0,
+      "plane_reversals": 0,
+      "upper_backwards": 0,
+      "arm_step_max_deg": 5.204094886779785,
+      "position_cm": {
+        "shoulder": {
+          "mean": 1.644045771266036,
+          "max": 4.283192345076867
+        },
+        "elbow": {
+          "mean": 1.68446645310177,
+          "max": 5.466726568231605
+        },
+        "wrist": {
+          "mean": 1.6966464424949905,
+          "max": 5.746713750705406
+        },
+        "ankle": {
+          "mean": 0.4068057796684663,
+          "max": 0.6229404084918457
+        }
+      }
+    },
+    "after": {
+      "frames": 134,
+      "fps": 50.0,
+      "finite": true,
+      "limit_violations": 0,
+      "plane_reversals": 0,
+      "upper_backwards": 0,
+      "arm_step_max_deg": 5.26897668838501,
+      "position_cm": {
+        "shoulder": {
+          "mean": 1.0536189179096624,
+          "max": 3.8737087937426797
+        },
+        "elbow": {
+          "mean": 1.3402474200323173,
+          "max": 5.466107490256781
+        },
+        "wrist": {
+          "mean": 1.5728673683248886,
+          "max": 5.832294691299279
+        },
+        "ankle": {
+          "mean": 0.2925813199786442,
+          "max": 1.7503308365669545
+        }
+      }
+    },
+    "full_body": {
+      "max_joint_step_deg": 5.26897668838501,
+      "max_waist_leg_step_deg": 4.104912757873535,
+      "peak_column": 24,
+      "peak_time_s": 1.32,
+      "max_root_rotation_step_deg": 2.6943497187334384,
+      "max_root_position_step_cm": 2.931910753250122,
+      "knee_plane_reversals": [],
+      "thigh_backwards": [],
+      "orientation_deg": {
+        "spine3": {
+          "before_mean": 0.8619394939399015,
+          "before_max": 4.271665368417099,
+          "after_mean": 1.333461866959495,
+          "after_max": 4.822476499016979
+        },
+        "pelvis": {
+          "before_mean": 1.6243532567414911,
+          "before_max": 6.411233508679938,
+          "after_mean": 1.461123154317075,
+          "after_max": 4.482889674489574
+        },
+        "left_ankle": {
+          "before_mean": 2.6271820470574982,
+          "before_max": 7.311392194900239,
+          "after_mean": 2.7586568765947925,
+          "after_max": 10.853051647479958
+        },
+        "right_ankle": {
+          "before_mean": 2.3029414046653987,
+          "before_max": 8.607720121269567,
+          "after_mean": 2.7678175225652235,
+          "after_max": 12.705669479340521
+        }
+      }
+    },
+    "solver": {
+      "status": 2,
+      "cost": 43.414980997862344,
+      "nfev": 6,
+      "optimality": 0.00229196822612528,
+      "max_root_translation_cm": 2.5063980162558055,
+      "max_root_rotation_deg": 4.043528053606379
+    },
+    "remaining_tradeoffs": {
+      "wrist_peak_delta_cm": 0.08558094059387322,
+      "arm_step_delta_deg": 0.06488180160522461
+    }
+  },
+  "back_wipe": {
+    "source": "/home/jvwei/datasets/KIT/674/wipe_back01_stageii.npz",
+    "before": {
+      "frames": 464,
+      "fps": 50.0,
+      "finite": true,
+      "limit_violations": 0,
+      "plane_reversals": 0,
+      "upper_backwards": 0,
+      "arm_step_max_deg": 3.4923095703125,
+      "position_cm": {
+        "shoulder": {
+          "mean": 2.317217884350125,
+          "max": 4.263512008208091
+        },
+        "elbow": {
+          "mean": 1.2406230667964366,
+          "max": 3.4132452344827127
+        },
+        "wrist": {
+          "mean": 1.2227445170014335,
+          "max": 3.475188959497835
+        },
+        "ankle": {
+          "mean": 0.4644463095716969,
+          "max": 1.0788359020495268
+        }
+      }
+    },
+    "after": {
+      "frames": 464,
+      "fps": 50.0,
+      "finite": true,
+      "limit_violations": 0,
+      "plane_reversals": 0,
+      "upper_backwards": 0,
+      "arm_step_max_deg": 3.406146764755249,
+      "position_cm": {
+        "shoulder": {
+          "mean": 1.4103845276293716,
+          "max": 2.9226161546202145
+        },
+        "elbow": {
+          "mean": 0.8601610508514989,
+          "max": 2.817101819803446
+        },
+        "wrist": {
+          "mean": 1.0116543769939834,
+          "max": 2.792291876808802
+        },
+        "ankle": {
+          "mean": 0.18172851392178296,
+          "max": 0.9228118246965606
+        }
+      }
+    },
+    "full_body": {
+      "max_joint_step_deg": 3.406146764755249,
+      "max_waist_leg_step_deg": 2.0242185592651367,
+      "peak_column": 24,
+      "peak_time_s": 0.3,
+      "max_root_rotation_step_deg": 3.0269471656234237,
+      "max_root_position_step_cm": 1.4095144271850586,
+      "knee_plane_reversals": [],
+      "thigh_backwards": [],
+      "orientation_deg": {
+        "spine3": {
+          "before_mean": 2.4956026917443572,
+          "before_max": 6.2559945644468025,
+          "after_mean": 1.1653788272456775,
+          "after_max": 2.6493767212303525
+        },
+        "pelvis": {
+          "before_mean": 4.894697924976747,
+          "before_max": 12.03631785514546,
+          "after_mean": 2.5814236696224357,
+          "after_max": 4.938439150057726
+        },
+        "left_ankle": {
+          "before_mean": 4.657929976714067,
+          "before_max": 10.255955469336147,
+          "after_mean": 1.9064384754284154,
+          "after_max": 10.07877259211119
+        },
+        "right_ankle": {
+          "before_mean": 2.898873815805372,
+          "before_max": 11.705646160714739,
+          "after_mean": 1.58966510821449,
+          "after_max": 9.222957061595464
+        }
+      }
+    },
+    "solver": {
+      "status": 2,
+      "cost": 57.595652817668494,
+      "nfev": 7,
+      "optimality": 0.004128201860917334,
+      "max_root_translation_cm": 1.5136922229075285,
+      "max_root_rotation_deg": 5.636624415753284
+    },
+    "remaining_tradeoffs": {
+      "wrist_peak_delta_cm": -0.682897082689033,
+      "arm_step_delta_deg": -0.08616280555725098
+    }
+  },
+  "walk_run": {
+    "source": "/home/jvwei/datasets/KIT/314/walking_run01_stageii.npz",
+    "before": {
+      "frames": 111,
+      "fps": 50.0,
+      "finite": true,
+      "limit_violations": 0,
+      "plane_reversals": 0,
+      "upper_backwards": 0,
+      "arm_step_max_deg": 5.389495372772217,
+      "position_cm": {
+        "shoulder": {
+          "mean": 2.3475130887573368,
+          "max": 3.723531390418586
+        },
+        "elbow": {
+          "mean": 1.8011192656994097,
+          "max": 5.4669916286149
+        },
+        "wrist": {
+          "mean": 2.442133950464684,
+          "max": 5.919390515796524
+        },
+        "ankle": {
+          "mean": 0.32054232040466574,
+          "max": 0.8246390766323145
+        }
+      }
+    },
+    "after": {
+      "frames": 111,
+      "fps": 50.0,
+      "finite": true,
+      "limit_violations": 0,
+      "plane_reversals": 0,
+      "upper_backwards": 0,
+      "arm_step_max_deg": 5.601343154907227,
+      "position_cm": {
+        "shoulder": {
+          "mean": 1.832252390463674,
+          "max": 3.8129817438565037
+        },
+        "elbow": {
+          "mean": 1.6355622229007132,
+          "max": 4.893368698644062
+        },
+        "wrist": {
+          "mean": 2.2220539342734495,
+          "max": 4.938370017979662
+        },
+        "ankle": {
+          "mean": 0.7043952381051855,
+          "max": 2.0421809462892
+        }
+      }
+    },
+    "full_body": {
+      "max_joint_step_deg": 6.279621124267578,
+      "max_waist_leg_step_deg": 6.279621124267578,
+      "peak_column": 13,
+      "peak_time_s": 1.06,
+      "max_root_rotation_step_deg": 2.9750120460271887,
+      "max_root_position_step_cm": 3.381932497024536,
+      "knee_plane_reversals": [],
+      "thigh_backwards": [],
+      "orientation_deg": {
+        "spine3": {
+          "before_mean": 1.175420878948032,
+          "before_max": 2.7784717740654425,
+          "after_mean": 2.2711630650911037,
+          "after_max": 4.398987332425958
+        },
+        "pelvis": {
+          "before_mean": 5.026258691213424,
+          "before_max": 11.499289858690664,
+          "after_mean": 3.4282950628098185,
+          "after_max": 9.631083745987583
+        },
+        "left_ankle": {
+          "before_mean": 5.859464690610793,
+          "before_max": 15.300473140298243,
+          "after_mean": 6.118763013479553,
+          "after_max": 16.974031550908848
+        },
+        "right_ankle": {
+          "before_mean": 6.376675929906155,
+          "before_max": 20.7919013241647,
+          "after_mean": 5.352256695855345,
+          "after_max": 15.03814039931311
+        }
+      }
+    },
+    "solver": {
+      "status": 2,
+      "cost": 57.30155465292221,
+      "nfev": 6,
+      "optimality": 0.005278361915992215,
+      "max_root_translation_cm": 2.2680773687511846,
+      "max_root_rotation_deg": 4.145404354678316
+    },
+    "remaining_tradeoffs": {
+      "wrist_peak_delta_cm": -0.9810204978168615,
+      "arm_step_delta_deg": 0.21184778213500977
+    }
+  },
+  "wipe_arm": {
+    "source": "/home/jvwei/datasets/RGMT/KIT/952/wipe_arm_bigcircles01_stageii.npz",
+    "before": {
+      "frames": 569,
+      "fps": 50.0,
+      "finite": true,
+      "limit_violations": 0,
+      "plane_reversals": 0,
+      "upper_backwards": 0,
+      "arm_step_max_deg": 4.594056606292725,
+      "position_cm": {
+        "shoulder": {
+          "mean": 3.6966113121388826,
+          "max": 4.831908807320912
+        },
+        "elbow": {
+          "mean": 1.2853480729691877,
+          "max": 2.4126892242835116
+        },
+        "wrist": {
+          "mean": 1.7334120229456866,
+          "max": 4.620737879691467
+        },
+        "ankle": {
+          "mean": 0.07241521237439708,
+          "max": 0.14299039843161396
+        }
+      }
+    },
+    "after": {
+      "frames": 569,
+      "fps": 50.0,
+      "finite": true,
+      "limit_violations": 0,
+      "plane_reversals": 0,
+      "upper_backwards": 0,
+      "arm_step_max_deg": 4.74068021774292,
+      "position_cm": {
+        "shoulder": {
+          "mean": 2.3840852897265292,
+          "max": 3.622023309766869
+        },
+        "elbow": {
+          "mean": 0.819005869445846,
+          "max": 1.7407793129997091
+        },
+        "wrist": {
+          "mean": 1.1081583025512274,
+          "max": 3.437313927198686
+        },
+        "ankle": {
+          "mean": 0.02659112860546737,
+          "max": 0.09992381547120822
+        }
+      }
+    },
+    "full_body": {
+      "max_joint_step_deg": 4.74068021774292,
+      "max_waist_leg_step_deg": 0.5953499674797058,
+      "peak_column": 27,
+      "peak_time_s": 10.16,
+      "max_root_rotation_step_deg": 0.8107634034996465,
+      "max_root_position_step_cm": 0.21946604549884796,
+      "knee_plane_reversals": [],
+      "thigh_backwards": [],
+      "orientation_deg": {
+        "spine3": {
+          "before_mean": 2.8548568113368025,
+          "before_max": 4.242752771394895,
+          "after_mean": 1.3192825089785343,
+          "after_max": 3.4368175799375456
+        },
+        "pelvis": {
+          "before_mean": 4.6746458218109925,
+          "before_max": 5.408756318302064,
+          "after_mean": 3.2491584815737045,
+          "after_max": 3.762084050222628
+        },
+        "left_ankle": {
+          "before_mean": 1.5538837775111,
+          "before_max": 2.45611929967313,
+          "after_mean": 3.371612336885201,
+          "after_max": 3.902667773778928
+        },
+        "right_ankle": {
+          "before_mean": 2.167822181189763,
+          "before_max": 3.2323761576402408,
+          "after_mean": 0.5728040612375705,
+          "after_max": 1.4038894331022826
+        }
+      }
+    },
+    "solver": {
+      "status": 2,
+      "cost": 51.34426934685368,
+      "nfev": 5,
+      "optimality": 0.0010349362761167128,
+      "max_root_translation_cm": 1.5861032395980204,
+      "max_root_rotation_deg": 4.826994689699812
+    },
+    "remaining_tradeoffs": {
+      "wrist_peak_delta_cm": -1.1834239524927814,
+      "arm_step_delta_deg": 0.1466236114501953
+    }
+  },
+  "crawl": {
+    "source": "/home/jvwei/datasets/KIT/3/crawl09_stageii.npz",
+    "before": {
+      "frames": 284,
+      "fps": 50.0,
+      "finite": true,
+      "limit_violations": 0,
+      "plane_reversals": 0,
+      "upper_backwards": 0,
+      "arm_step_max_deg": 3.6894493103027344,
+      "position_cm": {
+        "shoulder": {
+          "mean": 3.620907921981135,
+          "max": 8.040575684735323
+        },
+        "elbow": {
+          "mean": 2.6255460896343776,
+          "max": 5.592689605570072
+        },
+        "wrist": {
+          "mean": 2.5240634985320414,
+          "max": 5.962512330058269
+        },
+        "ankle": {
+          "mean": 0.8272324902348186,
+          "max": 2.564967564388898
+        }
+      }
+    },
+    "after": {
+      "frames": 284,
+      "fps": 50.0,
+      "finite": true,
+      "limit_violations": 0,
+      "plane_reversals": 0,
+      "upper_backwards": 0,
+      "arm_step_max_deg": 3.6163411140441895,
+      "position_cm": {
+        "shoulder": {
+          "mean": 1.9425195795954975,
+          "max": 5.545839389225835
+        },
+        "elbow": {
+          "mean": 1.5254823169645118,
+          "max": 4.049565472202767
+        },
+        "wrist": {
+          "mean": 1.6132355559212712,
+          "max": 5.523053226847839
+        },
+        "ankle": {
+          "mean": 0.30918388491396537,
+          "max": 1.4060274481061341
+        }
+      }
+    },
+    "full_body": {
+      "max_joint_step_deg": 5.236862659454346,
+      "max_waist_leg_step_deg": 5.236862659454346,
+      "peak_column": 19,
+      "peak_time_s": 3.52,
+      "max_root_rotation_step_deg": 4.356649048297289,
+      "max_root_position_step_cm": 2.2197225093841553,
+      "knee_plane_reversals": [],
+      "thigh_backwards": [],
+      "orientation_deg": {
+        "spine3": {
+          "before_mean": 5.376236578549751,
+          "before_max": 15.517631538670303,
+          "after_mean": 3.6059071428366214,
+          "after_max": 8.789866047909241
+        },
+        "pelvis": {
+          "before_mean": 20.222962962364413,
+          "before_max": 37.11935855271574,
+          "after_mean": 10.155048688069161,
+          "after_max": 21.737103880736548
+        },
+        "left_ankle": {
+          "before_mean": 17.312735736035425,
+          "before_max": 29.30628505741279,
+          "after_mean": 18.022676175603788,
+          "after_max": 31.013160857985884
+        },
+        "right_ankle": {
+          "before_mean": 5.5248644400295275,
+          "before_max": 14.201586991864867,
+          "after_mean": 5.584085395533691,
+          "after_max": 10.500997690793586
+        }
+      }
+    },
+    "solver": {
+      "status": 2,
+      "cost": 168.69338850937353,
+      "nfev": 13,
+      "optimality": 0.015977904166933787,
+      "max_root_translation_cm": 3.187436092081491,
+      "max_root_rotation_deg": 10.195652954515934
+    },
+    "remaining_tradeoffs": {
+      "wrist_peak_delta_cm": -0.4394591032104298,
+      "arm_step_delta_deg": -0.07310819625854492
+    }
+  },
+  "cartwheel": {
+    "source": "/home/jvwei/datasets/KIT/200/RadSchlagen02_stageii.npz",
+    "before": {
+      "frames": 151,
+      "fps": 50.0,
+      "finite": true,
+      "limit_violations": 0,
+      "plane_reversals": 0,
+      "upper_backwards": 0,
+      "arm_step_max_deg": 6.958169460296631,
+      "position_cm": {
+        "shoulder": {
+          "mean": 4.30968397548159,
+          "max": 13.727527617124945
+        },
+        "elbow": {
+          "mean": 3.4744336008375027,
+          "max": 13.333897016791854
+        },
+        "wrist": {
+          "mean": 5.237441591930898,
+          "max": 21.047099095085507
+        },
+        "ankle": {
+          "mean": 0.46971164498014034,
+          "max": 1.7853082156926472
+        }
+      }
+    },
+    "after": {
+      "frames": 151,
+      "fps": 50.0,
+      "finite": true,
+      "limit_violations": 0,
+      "plane_reversals": 0,
+      "upper_backwards": 0,
+      "arm_step_max_deg": 7.169095993041992,
+      "position_cm": {
+        "shoulder": {
+          "mean": 4.192892359338692,
+          "max": 14.520385474976289
+        },
+        "elbow": {
+          "mean": 2.279996071473013,
+          "max": 6.531924970192309
+        },
+        "wrist": {
+          "mean": 3.072836638806682,
+          "max": 8.582798606148778
+        },
+        "ankle": {
+          "mean": 0.46633094599459396,
+          "max": 1.7782789516442083
+        }
+      }
+    },
+    "full_body": {
+      "max_joint_step_deg": 8.810062408447266,
+      "max_waist_leg_step_deg": 8.810062408447266,
+      "peak_column": 10,
+      "peak_time_s": 1.92,
+      "max_root_rotation_step_deg": 6.8350205195052975,
+      "max_root_position_step_cm": 4.449770450592041,
+      "knee_plane_reversals": [],
+      "thigh_backwards": [],
+      "orientation_deg": {
+        "spine3": {
+          "before_mean": 7.1144628719669045,
+          "before_max": 22.876451979990875,
+          "after_mean": 9.628012173541793,
+          "after_max": 32.07555095414468
+        },
+        "pelvis": {
+          "before_mean": 7.263032856988485,
+          "before_max": 19.997379763741755,
+          "after_mean": 5.207064444152125,
+          "after_max": 14.407245802985914
+        },
+        "left_ankle": {
+          "before_mean": 4.438176596965769,
+          "before_max": 14.40078179356608,
+          "after_mean": 4.188199519526184,
+          "after_max": 12.749999769720917
+        },
+        "right_ankle": {
+          "before_mean": 5.099528695233647,
+          "before_max": 13.089873008413974,
+          "after_mean": 2.834813457113922,
+          "after_max": 9.096926018288332
+        }
+      }
+    },
+    "solver": {
+      "status": 2,
+      "cost": 118.82638647965909,
+      "nfev": 10,
+      "optimality": 0.03437555679987323,
+      "max_root_translation_cm": 1.5216761379598316,
+      "max_root_rotation_deg": 10.785311457369998
+    },
+    "remaining_tradeoffs": {
+      "wrist_peak_delta_cm": -12.464300488936729,
+      "arm_step_delta_deg": 0.21092653274536133
+    }
+  }
+}

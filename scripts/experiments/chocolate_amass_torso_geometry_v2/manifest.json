@@ -1,0 +1,9 @@
+{
+  "cases": {
+    "crawl": "/home/jvwei/datasets/KIT/3/crawl09_stageii.npz",
+    "cartwheel": "/home/jvwei/datasets/KIT/200/RadSchlagen02_stageii.npz"
+  },
+  "base": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_233104_kit_generalization",
+  "cartwheel_base": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_231818_cartwheel",
+  "hypothesis": "Torso-pelvis displacement from .100 pelvis z + .062 intermediate spine1 z + .1555 chest z, rather than .3175 pelvis z"
+}

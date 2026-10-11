@@ -1,0 +1,21 @@
+{
+  "active_paths": [
+    "/home/jvwei/chocolate_training/source/chocolate_asset/chocolate_asset/retargeting/smplx.json",
+    "/home/jvwei/chocolate_training/source/chocolate_asset/chocolate_asset/retargeting/smplx_scaler.json",
+    "/home/jvwei/soma-chocolate/soma_chocolate/configs/chocolate/smplx_v02_calibration.json"
+  ],
+  "backup": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_234235_torso_geometry/active_config_backup",
+  "protected_config_sha256": {
+    "/home/jvwei/chocolate_training/source/chocolate_asset/chocolate_asset/retargeting/soma_scaler.json": "a4003b30b0a25a94596c88551f99fb837977de9678255972cb46ae139684838d",
+    "/home/jvwei/chocolate_training/source/chocolate_asset/chocolate_asset/retargeting/soma.json": "0dc8df4337c75952289726e9aa0245181db460a6318f83684ebddec083186569",
+    "/home/jvwei/chocolate_training/source/chocolate_asset/chocolate_asset/retargeting/lafan1.json": "a5c2e21ec512ee6a7f17cd9b1851bcc7fe3d7adf181eb7b671c268f16f187f7e",
+    "/home/jvwei/chocolate_training/source/chocolate_asset/chocolate_asset/retargeting/lafan1_scaler.json": "f91ac855d1371b14219f4860f0ee978fd5faffef803851aa6c0868cd73d6483b"
+  },
+  "pueue_tasks": [
+    401,
+    402,
+    403
+  ],
+  "reference_generalization": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_233104_kit_generalization",
+  "original_cartwheel": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_231818_cartwheel"
+}

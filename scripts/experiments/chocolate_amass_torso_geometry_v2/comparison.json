@@ -1,0 +1,1302 @@
+{
+  "crawl": {
+    "before": {
+      "120.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "120.0": {
+        "frames": 680,
+        "fps": 120.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 1.86049222946167,
+        "position_cm": {
+          "shoulder": {
+            "mean": 10.1472697442665,
+            "max": 21.736788608465204
+          },
+          "elbow": {
+            "mean": 3.674339455802664,
+            "max": 9.389441561709875
+          },
+          "wrist": {
+            "mean": 4.773403768470779,
+            "max": 13.60553059977218
+          },
+          "ankle": {
+            "mean": 0.7792720749116647,
+            "max": 2.5600184107873423
+          }
+        }
+      },
+      "50.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "50.0": {
+        "frames": 284,
+        "fps": 50.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 4.443488597869873,
+        "position_cm": {
+          "shoulder": {
+            "mean": 10.140388344020307,
+            "max": 21.73114737748057
+          },
+          "elbow": {
+            "mean": 3.6725850161892755,
+            "max": 9.378569246888574
+          },
+          "wrist": {
+            "mean": 4.771668882214574,
+            "max": 13.568176512953631
+          },
+          "ankle": {
+            "mean": 0.7785484958738401,
+            "max": 2.5452227893576427
+          }
+        }
+      },
+      "export": {
+        "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_233104_kit_generalization/crawl/amp_npz50/crawl09_stageii.npz",
+        "sha256": "78c2241e746391b31405e016e83cb4fad9715c16b50e5672727de0b4014d3e3c",
+        "frames": 284,
+        "fps": 50
+      }
+    },
+    "after": {
+      "120.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "120.0": {
+        "frames": 680,
+        "fps": 120.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 1.5402417182922363,
+        "position_cm": {
+          "shoulder": {
+            "mean": 3.6275331772380146,
+            "max": 8.040575684735323
+          },
+          "elbow": {
+            "mean": 2.628195278727693,
+            "max": 5.594721626755963
+          },
+          "wrist": {
+            "mean": 2.5257666108910346,
+            "max": 5.962512330058269
+          },
+          "ankle": {
+            "mean": 0.8277940674693992,
+            "max": 2.5791508210154404
+          }
+        }
+      },
+      "50.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "50.0": {
+        "frames": 284,
+        "fps": 50.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 3.6894493103027344,
+        "position_cm": {
+          "shoulder": {
+            "mean": 3.620907921981135,
+            "max": 8.040575684735323
+          },
+          "elbow": {
+            "mean": 2.6255460896343776,
+            "max": 5.592689605570072
+          },
+          "wrist": {
+            "mean": 2.5240634985320414,
+            "max": 5.962512330058269
+          },
+          "ankle": {
+            "mean": 0.8272324902348186,
+            "max": 2.564967564388898
+          }
+        }
+      },
+      "export": {
+        "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_234235_torso_geometry/crawl/amp_npz50/crawl09_stageii.npz",
+        "sha256": "6cf4f9a3cc121e273cbeb8e71d72216c932a474f826331f59a67abb2dba5388c",
+        "frames": 284,
+        "fps": 50
+      }
+    },
+    "body": {
+      "root_waist_legs_unchanged": true,
+      "120Hz": {
+        "max_joint_step_deg": 4.004286766052246,
+        "max_waist_leg_step_deg": 4.004286766052246,
+        "peak_joint_column": 10,
+        "peak_frame": 126
+      },
+      "50Hz": {
+        "max_joint_step_deg": 7.231988430023193,
+        "max_waist_leg_step_deg": 7.231988430023193,
+        "peak_joint_column": 13,
+        "peak_frame": 199
+      },
+      "knee_plane_reversals": 0,
+      "reversed_frames": [],
+      "thigh_backwards": 0,
+      "backwards_frames": []
+    }
+  },
+  "cartwheel": {
+    "before": {
+      "120.0": {
+        "frames": 361,
+        "fps": 120.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 3.172807216644287,
+        "position_cm": {
+          "shoulder": {
+            "mean": 7.074355774059373,
+            "max": 18.773609493318993
+          },
+          "elbow": {
+            "mean": 4.270528329358565,
+            "max": 12.356394624685327
+          },
+          "wrist": {
+            "mean": 5.336452884075852,
+            "max": 18.043136558982244
+          },
+          "ankle": {
+            "mean": 0.431009105211931,
+            "max": 1.6471820430835848
+          }
+        }
+      },
+      "50.0": {
+        "frames": 151,
+        "fps": 50.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 7.591508865356445,
+        "position_cm": {
+          "shoulder": {
+            "mean": 7.0553199883299405,
+            "max": 18.757668730717597
+          },
+          "elbow": {
+            "mean": 4.2566597934595904,
+            "max": 12.027812087618065
+          },
+          "wrist": {
+            "mean": 5.325734760337171,
+            "max": 17.961166880411934
+          },
+          "ankle": {
+            "mean": 0.4293733412628618,
+            "max": 1.6380639054900594
+          }
+        }
+      },
+      "export": {
+        "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_231818_cartwheel/seed_start/amp_npz50/RadSchlagen02_stageii.npz",
+        "sha256": "1b667e7e6bacfb0d9f66dcb0f8280664499659d6f44c59e47a0837dcebc9120c",
+        "frames": 151,
+        "fps": 50
+      }
+    },
+    "after": {
+      "120.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "120.0": {
+        "frames": 361,
+        "fps": 120.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 2.9018568992614746,
+        "position_cm": {
+          "shoulder": {
+            "mean": 4.318664459757507,
+            "max": 13.734990113681
+          },
+          "elbow": {
+            "mean": 3.4879943385259766,
+            "max": 13.376900069317363
+          },
+          "wrist": {
+            "mean": 5.2602155053076025,
+            "max": 21.10376147591303
+          },
+          "ankle": {
+            "mean": 0.4703238115694463,
+            "max": 1.797630665949827
+          }
+        }
+      },
+      "50.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "50.0": {
+        "frames": 151,
+        "fps": 50.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 6.958169460296631,
+        "position_cm": {
+          "shoulder": {
+            "mean": 4.30968397548159,
+            "max": 13.727527617124945
+          },
+          "elbow": {
+            "mean": 3.4744336008375027,
+            "max": 13.333897016791854
+          },
+          "wrist": {
+            "mean": 5.237441591930898,
+            "max": 21.047099095085507
+          },
+          "ankle": {
+            "mean": 0.46971164498014034,
+            "max": 1.7853082156926472
+          }
+        }
+      },
+      "export": {
+        "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_234235_torso_geometry/cartwheel/amp_npz50/RadSchlagen02_stageii.npz",
+        "sha256": "5682860f708608d4fa6d06adbc7cc4b204d6cbc946b2fa5ff034aa10217661ec",
+        "frames": 151,
+        "fps": 50
+      }
+    },
+    "body": {
+      "root_waist_legs_unchanged": true,
+      "120Hz": {
+        "max_joint_step_deg": 6.8559794425964355,
+        "max_waist_leg_step_deg": 6.8559794425964355,
+        "peak_joint_column": 10,
+        "peak_frame": 234
+      },
+      "50Hz": {
+        "max_joint_step_deg": 16.357267379760742,
+        "max_waist_leg_step_deg": 16.357267379760742,
+        "peak_joint_column": 10,
+        "peak_frame": 98
+      },
+      "knee_plane_reversals": 0,
+      "reversed_frames": [],
+      "thigh_backwards": 0,
+      "backwards_frames": []
+    }
+  },
+  "dance": {
+    "before": {
+      "120.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "120.0": {
+        "frames": 1669,
+        "fps": 120.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 1.6912999153137207,
+        "position_cm": {
+          "shoulder": {
+            "mean": 2.353221111745431,
+            "max": 4.233159920695216
+          },
+          "elbow": {
+            "mean": 1.0911915282129838,
+            "max": 2.0374252689756798
+          },
+          "wrist": {
+            "mean": 1.4548781480367914,
+            "max": 3.1841551266552583
+          },
+          "ankle": {
+            "mean": 0.2488845712463131,
+            "max": 0.733139786152229
+          }
+        }
+      },
+      "50.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "50.0": {
+        "frames": 696,
+        "fps": 50.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 4.054135322570801,
+        "position_cm": {
+          "shoulder": {
+            "mean": 2.353101888879304,
+            "max": 4.232069540751269
+          },
+          "elbow": {
+            "mean": 1.0910900976848488,
+            "max": 2.03620460305588
+          },
+          "wrist": {
+            "mean": 1.4542448443362153,
+            "max": 3.172448984121036
+          },
+          "ankle": {
+            "mean": 0.24899665297711132,
+            "max": 0.732747458951621
+          }
+        }
+      },
+      "export": {
+        "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_233104_kit_generalization/dance/amp_npz50/dance_chacha15_stageii.npz",
+        "sha256": "b066669e8d051b78e571a2a4a28d0b093d68fb3605c4b381b0cf481b27b17298",
+        "frames": 696,
+        "fps": 50
+      }
+    },
+    "after": {
+      "120.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "120.0": {
+        "frames": 1669,
+        "fps": 120.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 1.579727053642273,
+        "position_cm": {
+          "shoulder": {
+            "mean": 1.0636204424358686,
+            "max": 3.0870224338520815
+          },
+          "elbow": {
+            "mean": 0.6435966411172419,
+            "max": 2.0106622831141294
+          },
+          "wrist": {
+            "mean": 0.6572616596224219,
+            "max": 2.612969748101326
+          },
+          "ankle": {
+            "mean": 0.2531894025379259,
+            "max": 0.7598748858628965
+          }
+        }
+      },
+      "50.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "50.0": {
+        "frames": 696,
+        "fps": 50.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 3.784810781478882,
+        "position_cm": {
+          "shoulder": {
+            "mean": 1.06344827436798,
+            "max": 3.0798537708951903
+          },
+          "elbow": {
+            "mean": 0.6433300530299363,
+            "max": 2.0094127503855312
+          },
+          "wrist": {
+            "mean": 0.6570194681451116,
+            "max": 2.5609463062883018
+          },
+          "ankle": {
+            "mean": 0.25338463426703467,
+            "max": 0.7592131439202991
+          }
+        }
+      },
+      "export": {
+        "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_234235_torso_geometry/regression/dance/amp_npz50/dance_chacha15_stageii.npz",
+        "sha256": "7df8e9c83abcd1f343c721bfae5a66954866c36ce5cf0c38c8d8d8f4a30e4b5a",
+        "frames": 696,
+        "fps": 50
+      }
+    },
+    "body": {
+      "root_waist_legs_unchanged": true,
+      "120Hz": {
+        "max_joint_step_deg": 3.1169021129608154,
+        "max_waist_leg_step_deg": 3.1169021129608154,
+        "peak_joint_column": 19,
+        "peak_frame": 1220
+      },
+      "50Hz": {
+        "max_joint_step_deg": 6.389187335968018,
+        "max_waist_leg_step_deg": 6.389187335968018,
+        "peak_joint_column": 13,
+        "peak_frame": 168
+      },
+      "knee_plane_reversals": 0,
+      "reversed_frames": [],
+      "thigh_backwards": 0,
+      "backwards_frames": []
+    }
+  },
+  "kick": {
+    "before": {
+      "120.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "120.0": {
+        "frames": 626,
+        "fps": 120.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 2.437121868133545,
+        "position_cm": {
+          "shoulder": {
+            "mean": 2.9699856811935437,
+            "max": 11.644064769816229
+          },
+          "elbow": {
+            "mean": 1.458990619307452,
+            "max": 6.138557527498121
+          },
+          "wrist": {
+            "mean": 1.9591237695459014,
+            "max": 9.056765542306795
+          },
+          "ankle": {
+            "mean": 0.40516123946748467,
+            "max": 2.8838420640256626
+          }
+        }
+      },
+      "50.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "50.0": {
+        "frames": 261,
+        "fps": 50.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 5.839203357696533,
+        "position_cm": {
+          "shoulder": {
+            "mean": 2.967073049778176,
+            "max": 11.634163549036725
+          },
+          "elbow": {
+            "mean": 1.457281402131941,
+            "max": 6.117887478208888
+          },
+          "wrist": {
+            "mean": 1.9571169327240923,
+            "max": 8.990628725089628
+          },
+          "ankle": {
+            "mean": 0.4051816497838869,
+            "max": 2.891936690635776
+          }
+        }
+      },
+      "export": {
+        "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_233104_kit_generalization/kick/amp_npz50/kick_high_left05_stageii.npz",
+        "sha256": "9d8dfe7daec2e2156bf96fe18b49c3c7839bc0d0226d0e34c96fbb96476aa7a7",
+        "frames": 261,
+        "fps": 50
+      }
+    },
+    "after": {
+      "120.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "120.0": {
+        "frames": 626,
+        "fps": 120.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 2.597442150115967,
+        "position_cm": {
+          "shoulder": {
+            "mean": 1.8179317236555637,
+            "max": 9.83020968976561
+          },
+          "elbow": {
+            "mean": 1.263391103369124,
+            "max": 8.169799602209817
+          },
+          "wrist": {
+            "mean": 1.4035579585474787,
+            "max": 7.636834816112331
+          },
+          "ankle": {
+            "mean": 0.429480415334986,
+            "max": 2.894418330601355
+          }
+        }
+      },
+      "50.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "50.0": {
+        "frames": 261,
+        "fps": 50.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 6.228947639465332,
+        "position_cm": {
+          "shoulder": {
+            "mean": 1.8165806826750308,
+            "max": 9.786429333170162
+          },
+          "elbow": {
+            "mean": 1.262241069567703,
+            "max": 8.110342381834426
+          },
+          "wrist": {
+            "mean": 1.4010553619092863,
+            "max": 7.551848159282414
+          },
+          "ankle": {
+            "mean": 0.42934483976279186,
+            "max": 2.900772376829739
+          }
+        }
+      },
+      "export": {
+        "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_234235_torso_geometry/regression/kick/amp_npz50/kick_high_left05_stageii.npz",
+        "sha256": "ae16f78f2df7030d102c960a3c7f5b0ec1670248aa86e8798dc87194f2d72720",
+        "frames": 261,
+        "fps": 50
+      }
+    },
+    "body": {
+      "root_waist_legs_unchanged": true,
+      "120Hz": {
+        "max_joint_step_deg": 8.529963493347168,
+        "max_waist_leg_step_deg": 8.529963493347168,
+        "peak_joint_column": 13,
+        "peak_frame": 133
+      },
+      "50Hz": {
+        "max_joint_step_deg": 20.230985641479492,
+        "max_waist_leg_step_deg": 20.230985641479492,
+        "peak_joint_column": 13,
+        "peak_frame": 56
+      },
+      "knee_plane_reversals": 0,
+      "reversed_frames": [],
+      "thigh_backwards": 0,
+      "backwards_frames": []
+    }
+  },
+  "jump": {
+    "before": {
+      "120.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "120.0": {
+        "frames": 320,
+        "fps": 120.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 2.158139944076538,
+        "position_cm": {
+          "shoulder": {
+            "mean": 2.4353559359761485,
+            "max": 6.355436735156025
+          },
+          "elbow": {
+            "mean": 1.4582704484105729,
+            "max": 5.070057951294835
+          },
+          "wrist": {
+            "mean": 1.8563903138023694,
+            "max": 7.188686922897001
+          },
+          "ankle": {
+            "mean": 0.3939813472815609,
+            "max": 0.5872488471100131
+          }
+        }
+      },
+      "50.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "50.0": {
+        "frames": 134,
+        "fps": 50.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 5.167379379272461,
+        "position_cm": {
+          "shoulder": {
+            "mean": 2.4319401579782447,
+            "max": 6.326276609728426
+          },
+          "elbow": {
+            "mean": 1.454187335423773,
+            "max": 5.0700579602588896
+          },
+          "wrist": {
+            "mean": 1.8489901221513763,
+            "max": 7.120853395109136
+          },
+          "ankle": {
+            "mean": 0.39383964274611183,
+            "max": 0.5859573813922181
+          }
+        }
+      },
+      "export": {
+        "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_233104_kit_generalization/jump/amp_npz50/jump_up01_stageii.npz",
+        "sha256": "3e62f39033f07d20ee817696133bf4cd1d1d96aa9ae13cf192c82743b21f67bb",
+        "frames": 134,
+        "fps": 50
+      }
+    },
+    "after": {
+      "120.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "120.0": {
+        "frames": 320,
+        "fps": 120.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 2.1733405590057373,
+        "position_cm": {
+          "shoulder": {
+            "mean": 1.6446403021660363,
+            "max": 4.322395134120856
+          },
+          "elbow": {
+            "mean": 1.6908868741119611,
+            "max": 5.61834103952117
+          },
+          "wrist": {
+            "mean": 1.702707344757325,
+            "max": 5.780522645729757
+          },
+          "ankle": {
+            "mean": 0.40683730740498714,
+            "max": 0.6220887579521786
+          }
+        }
+      },
+      "50.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "50.0": {
+        "frames": 134,
+        "fps": 50.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 5.204094886779785,
+        "position_cm": {
+          "shoulder": {
+            "mean": 1.644045771266036,
+            "max": 4.283192345076867
+          },
+          "elbow": {
+            "mean": 1.68446645310177,
+            "max": 5.466726568231605
+          },
+          "wrist": {
+            "mean": 1.6966464424949905,
+            "max": 5.746713750705406
+          },
+          "ankle": {
+            "mean": 0.4068057796684663,
+            "max": 0.6229404084918457
+          }
+        }
+      },
+      "export": {
+        "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_234235_torso_geometry/regression/jump/amp_npz50/jump_up01_stageii.npz",
+        "sha256": "a47137c73fea2751022a6798c21d842424cce435bae59c1e5995540bc7a7c67b",
+        "frames": 134,
+        "fps": 50
+      }
+    },
+    "body": {
+      "root_waist_legs_unchanged": true,
+      "120Hz": {
+        "max_joint_step_deg": 3.9304628372192383,
+        "max_waist_leg_step_deg": 3.9304628372192383,
+        "peak_joint_column": 14,
+        "peak_frame": 85
+      },
+      "50Hz": {
+        "max_joint_step_deg": 9.159323692321777,
+        "max_waist_leg_step_deg": 9.159323692321777,
+        "peak_joint_column": 14,
+        "peak_frame": 36
+      },
+      "knee_plane_reversals": 0,
+      "reversed_frames": [],
+      "thigh_backwards": 0,
+      "backwards_frames": []
+    }
+  },
+  "back_wipe": {
+    "before": {
+      "120.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "120.0": {
+        "frames": 1113,
+        "fps": 120.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 1.4161986112594604,
+        "position_cm": {
+          "shoulder": {
+            "mean": 5.711293439891121,
+            "max": 10.73860702350269
+          },
+          "elbow": {
+            "mean": 2.7215657401047424,
+            "max": 5.582892631150472
+          },
+          "wrist": {
+            "mean": 2.0339894260791653,
+            "max": 6.617446615309623
+          },
+          "ankle": {
+            "mean": 0.4688904050291686,
+            "max": 1.0740029938121047
+          }
+        }
+      },
+      "50.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "50.0": {
+        "frames": 464,
+        "fps": 50.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 3.394679069519043,
+        "position_cm": {
+          "shoulder": {
+            "mean": 5.708675801545716,
+            "max": 10.736309676142305
+          },
+          "elbow": {
+            "mean": 2.7194500644218076,
+            "max": 5.580957160975955
+          },
+          "wrist": {
+            "mean": 2.0325274304466046,
+            "max": 6.615490916424539
+          },
+          "ankle": {
+            "mean": 0.4687364346154864,
+            "max": 1.0740029462385514
+          }
+        }
+      },
+      "export": {
+        "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_233104_kit_generalization/back_wipe/amp_npz50/wipe_back01_stageii.npz",
+        "sha256": "022166de9c8fda452c964af6a5cc25fd094583247a137b2a3f12edd707094a7e",
+        "frames": 464,
+        "fps": 50
+      }
+    },
+    "after": {
+      "120.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "120.0": {
+        "frames": 1113,
+        "fps": 120.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 1.456971526145935,
+        "position_cm": {
+          "shoulder": {
+            "mean": 2.3185958122133687,
+            "max": 4.266445273441391
+          },
+          "elbow": {
+            "mean": 1.2421055872575442,
+            "max": 3.4138009138616123
+          },
+          "wrist": {
+            "mean": 1.2245971608544421,
+            "max": 3.4795620666827487
+          },
+          "ankle": {
+            "mean": 0.4646716904166456,
+            "max": 1.0788359020495268
+          }
+        }
+      },
+      "50.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "50.0": {
+        "frames": 464,
+        "fps": 50.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 3.4923095703125,
+        "position_cm": {
+          "shoulder": {
+            "mean": 2.317217884350125,
+            "max": 4.263512008208091
+          },
+          "elbow": {
+            "mean": 1.2406230667964366,
+            "max": 3.4132452344827127
+          },
+          "wrist": {
+            "mean": 1.2227445170014335,
+            "max": 3.475188959497835
+          },
+          "ankle": {
+            "mean": 0.4644463095716969,
+            "max": 1.0788359020495268
+          }
+        }
+      },
+      "export": {
+        "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_234235_torso_geometry/regression/back_wipe/amp_npz50/wipe_back01_stageii.npz",
+        "sha256": "7ce72973d2d4e5e537a0f633be6fe16d20947b9183157676050b109870bd3d78",
+        "frames": 464,
+        "fps": 50
+      }
+    },
+    "body": {
+      "root_waist_legs_unchanged": true,
+      "120Hz": {
+        "max_joint_step_deg": 3.5041873455047607,
+        "max_waist_leg_step_deg": 3.5041873455047607,
+        "peak_joint_column": 12,
+        "peak_frame": 336
+      },
+      "50Hz": {
+        "max_joint_step_deg": 5.070014953613281,
+        "max_waist_leg_step_deg": 5.070014953613281,
+        "peak_joint_column": 12,
+        "peak_frame": 355
+      },
+      "knee_plane_reversals": 0,
+      "reversed_frames": [],
+      "thigh_backwards": 0,
+      "backwards_frames": []
+    }
+  },
+  "walk_run": {
+    "before": {
+      "120.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "120.0": {
+        "frames": 265,
+        "fps": 120.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 2.2626895904541016,
+        "position_cm": {
+          "shoulder": {
+            "mean": 2.8363782062399028,
+            "max": 5.592449643950704
+          },
+          "elbow": {
+            "mean": 1.9729268653582344,
+            "max": 4.647575686507829
+          },
+          "wrist": {
+            "mean": 2.6257464582233356,
+            "max": 6.463112044306103
+          },
+          "ankle": {
+            "mean": 0.31759880487541853,
+            "max": 0.8250249080774856
+          }
+        }
+      },
+      "50.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "50.0": {
+        "frames": 111,
+        "fps": 50.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 5.423740863800049,
+        "position_cm": {
+          "shoulder": {
+            "mean": 2.8354448165824384,
+            "max": 5.5461310932840275
+          },
+          "elbow": {
+            "mean": 1.9713134712401872,
+            "max": 4.6230290543012
+          },
+          "wrist": {
+            "mean": 2.621746519217456,
+            "max": 6.457477550053184
+          },
+          "ankle": {
+            "mean": 0.3178238953249351,
+            "max": 0.8240379230356414
+          }
+        }
+      },
+      "export": {
+        "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_233104_kit_generalization/walk_run/amp_npz50/walking_run01_stageii.npz",
+        "sha256": "af4e66632964839e56f6730ffa8615131bb3c6c51336f954e9768581d2fb6053",
+        "frames": 111,
+        "fps": 50
+      }
+    },
+    "after": {
+      "120.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "120.0": {
+        "frames": 265,
+        "fps": 120.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 2.2480952739715576,
+        "position_cm": {
+          "shoulder": {
+            "mean": 2.3507895422478127,
+            "max": 3.7579182307323085
+          },
+          "elbow": {
+            "mean": 1.803345954823209,
+            "max": 5.466529673439431
+          },
+          "wrist": {
+            "mean": 2.446545897987301,
+            "max": 5.94266532536833
+          },
+          "ankle": {
+            "mean": 0.32022001962301727,
+            "max": 0.8255144673655986
+          }
+        }
+      },
+      "50.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "50.0": {
+        "frames": 111,
+        "fps": 50.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 5.389495372772217,
+        "position_cm": {
+          "shoulder": {
+            "mean": 2.3475130887573368,
+            "max": 3.723531390418586
+          },
+          "elbow": {
+            "mean": 1.8011192656994097,
+            "max": 5.4669916286149
+          },
+          "wrist": {
+            "mean": 2.442133950464684,
+            "max": 5.919390515796524
+          },
+          "ankle": {
+            "mean": 0.32054232040466574,
+            "max": 0.8246390766323145
+          }
+        }
+      },
+      "export": {
+        "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_234235_torso_geometry/regression/walk_run/amp_npz50/walking_run01_stageii.npz",
+        "sha256": "c40922ed09ea8bcc268763abecbd4ee58adaff20b0578816bbebb84922f67468",
+        "frames": 111,
+        "fps": 50
+      }
+    },
+    "body": {
+      "root_waist_legs_unchanged": true,
+      "120Hz": {
+        "max_joint_step_deg": 5.381444454193115,
+        "max_waist_leg_step_deg": 5.381444454193115,
+        "peak_joint_column": 13,
+        "peak_frame": 129
+      },
+      "50Hz": {
+        "max_joint_step_deg": 12.673196792602539,
+        "max_waist_leg_step_deg": 12.673196792602539,
+        "peak_joint_column": 13,
+        "peak_frame": 54
+      },
+      "knee_plane_reversals": 0,
+      "reversed_frames": [],
+      "thigh_backwards": 0,
+      "backwards_frames": []
+    }
+  },
+  "wipe_arm": {
+    "before": {
+      "120.0": {
+        "frames": 1365,
+        "fps": 120.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 2.060244560241699,
+        "position_cm": {
+          "shoulder": {
+            "mean": 5.2707375700271895,
+            "max": 6.546938117191088
+          },
+          "elbow": {
+            "mean": 2.6668617602024014,
+            "max": 4.592271021937706
+          },
+          "wrist": {
+            "mean": 1.388288288116395,
+            "max": 6.19507951255925
+          },
+          "ankle": {
+            "mean": 0.06887777023009746,
+            "max": 0.12470841470656475
+          }
+        }
+      },
+      "50.0": {
+        "frames": 569,
+        "fps": 50.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 4.941860198974609,
+        "position_cm": {
+          "shoulder": {
+            "mean": 5.271402293348191,
+            "max": 6.541998839293566
+          },
+          "elbow": {
+            "mean": 2.6663215216507608,
+            "max": 4.591723878525214
+          },
+          "wrist": {
+            "mean": 1.388230103480921,
+            "max": 6.19507951255925
+          },
+          "ankle": {
+            "mean": 0.06886459643120485,
+            "max": 0.12470841470656475
+          }
+        }
+      },
+      "export": {
+        "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_223711_wipe_bigcircles/trajectory/amp_npz50/wipe_arm_bigcircles01_stageii.npz",
+        "sha256": "84f2746dc6b8fc982f87453a23d2c4c427bdedb70f0bbb5976a41a1dc494e8c8",
+        "frames": 569,
+        "fps": 50
+      }
+    },
+    "after": {
+      "120.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "120.0": {
+        "frames": 1365,
+        "fps": 120.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 1.9188663959503174,
+        "position_cm": {
+          "shoulder": {
+            "mean": 3.6961322700917765,
+            "max": 4.831908874025732
+          },
+          "elbow": {
+            "mean": 1.2846528482358315,
+            "max": 2.416070343242986
+          },
+          "wrist": {
+            "mean": 1.7333192138466877,
+            "max": 4.625107626810112
+          },
+          "ankle": {
+            "mean": 0.07242276491489917,
+            "max": 0.14299039843161396
+          }
+        }
+      },
+      "50.0_failure_details": {
+        "violations": 0,
+        "reversals": [],
+        "backwards": []
+      },
+      "50.0": {
+        "frames": 569,
+        "fps": 50.0,
+        "finite": true,
+        "limit_violations": 0,
+        "plane_reversals": 0,
+        "upper_backwards": 0,
+        "arm_step_max_deg": 4.594056606292725,
+        "position_cm": {
+          "shoulder": {
+            "mean": 3.6966113121388826,
+            "max": 4.831908807320912
+          },
+          "elbow": {
+            "mean": 1.2853480729691877,
+            "max": 2.4126892242835116
+          },
+          "wrist": {
+            "mean": 1.7334120229456866,
+            "max": 4.620737879691467
+          },
+          "ankle": {
+            "mean": 0.07241521237439708,
+            "max": 0.14299039843161396
+          }
+        }
+      },
+      "export": {
+        "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_234235_torso_geometry/regression/wipe_arm/amp_npz50/wipe_arm_bigcircles01_stageii.npz",
+        "sha256": "6b56b0e675b1497e55d066d87ba721545926994f1dfcc0a6636910263978de97",
+        "frames": 569,
+        "fps": 50
+      }
+    },
+    "body": {
+      "root_waist_legs_unchanged": true,
+      "120Hz": {
+        "max_joint_step_deg": 1.9188663959503174,
+        "max_waist_leg_step_deg": 1.0291831493377686,
+        "peak_joint_column": 27,
+        "peak_frame": 1217
+      },
+      "50Hz": {
+        "max_joint_step_deg": 4.594056606292725,
+        "max_waist_leg_step_deg": 1.1781340837478638,
+        "peak_joint_column": 27,
+        "peak_frame": 507
+      },
+      "knee_plane_reversals": 0,
+      "reversed_frames": [],
+      "thigh_backwards": 0,
+      "backwards_frames": []
+    }
+  }
+}
