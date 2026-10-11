@@ -1,0 +1,40 @@
+{
+  "crawl": {
+    "root_waist_legs_unchanged": true,
+    "120Hz": {
+      "max_joint_step_deg": 4.004286766052246,
+      "max_waist_leg_step_deg": 4.004286766052246,
+      "peak_joint_column": 10,
+      "peak_frame": 126
+    },
+    "50Hz": {
+      "max_joint_step_deg": 7.231988430023193,
+      "max_waist_leg_step_deg": 7.231988430023193,
+      "peak_joint_column": 13,
+      "peak_frame": 199
+    },
+    "knee_plane_reversals": 0,
+    "reversed_frames": [],
+    "thigh_backwards": 0,
+    "backwards_frames": []
+  },
+  "cartwheel": {
+    "root_waist_legs_unchanged": true,
+    "120Hz": {
+      "max_joint_step_deg": 6.8559794425964355,
+      "max_waist_leg_step_deg": 6.8559794425964355,
+      "peak_joint_column": 10,
+      "peak_frame": 234
+    },
+    "50Hz": {
+      "max_joint_step_deg": 16.357267379760742,
+      "max_waist_leg_step_deg": 16.357267379760742,
+      "peak_joint_column": 10,
+      "peak_frame": 98
+    },
+    "knee_plane_reversals": 0,
+    "reversed_frames": [],
+    "thigh_backwards": 0,
+    "backwards_frames": []
+  }
+}

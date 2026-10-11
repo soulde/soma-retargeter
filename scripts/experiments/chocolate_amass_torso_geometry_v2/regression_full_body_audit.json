@@ -1,0 +1,116 @@
+{
+  "dance": {
+    "root_waist_legs_unchanged": true,
+    "120Hz": {
+      "max_joint_step_deg": 3.1169021129608154,
+      "max_waist_leg_step_deg": 3.1169021129608154,
+      "peak_joint_column": 19,
+      "peak_frame": 1220
+    },
+    "50Hz": {
+      "max_joint_step_deg": 6.389187335968018,
+      "max_waist_leg_step_deg": 6.389187335968018,
+      "peak_joint_column": 13,
+      "peak_frame": 168
+    },
+    "knee_plane_reversals": 0,
+    "reversed_frames": [],
+    "thigh_backwards": 0,
+    "backwards_frames": []
+  },
+  "kick": {
+    "root_waist_legs_unchanged": true,
+    "120Hz": {
+      "max_joint_step_deg": 8.529963493347168,
+      "max_waist_leg_step_deg": 8.529963493347168,
+      "peak_joint_column": 13,
+      "peak_frame": 133
+    },
+    "50Hz": {
+      "max_joint_step_deg": 20.230985641479492,
+      "max_waist_leg_step_deg": 20.230985641479492,
+      "peak_joint_column": 13,
+      "peak_frame": 56
+    },
+    "knee_plane_reversals": 0,
+    "reversed_frames": [],
+    "thigh_backwards": 0,
+    "backwards_frames": []
+  },
+  "jump": {
+    "root_waist_legs_unchanged": true,
+    "120Hz": {
+      "max_joint_step_deg": 3.9304628372192383,
+      "max_waist_leg_step_deg": 3.9304628372192383,
+      "peak_joint_column": 14,
+      "peak_frame": 85
+    },
+    "50Hz": {
+      "max_joint_step_deg": 9.159323692321777,
+      "max_waist_leg_step_deg": 9.159323692321777,
+      "peak_joint_column": 14,
+      "peak_frame": 36
+    },
+    "knee_plane_reversals": 0,
+    "reversed_frames": [],
+    "thigh_backwards": 0,
+    "backwards_frames": []
+  },
+  "back_wipe": {
+    "root_waist_legs_unchanged": true,
+    "120Hz": {
+      "max_joint_step_deg": 3.5041873455047607,
+      "max_waist_leg_step_deg": 3.5041873455047607,
+      "peak_joint_column": 12,
+      "peak_frame": 336
+    },
+    "50Hz": {
+      "max_joint_step_deg": 5.070014953613281,
+      "max_waist_leg_step_deg": 5.070014953613281,
+      "peak_joint_column": 12,
+      "peak_frame": 355
+    },
+    "knee_plane_reversals": 0,
+    "reversed_frames": [],
+    "thigh_backwards": 0,
+    "backwards_frames": []
+  },
+  "walk_run": {
+    "root_waist_legs_unchanged": true,
+    "120Hz": {
+      "max_joint_step_deg": 5.381444454193115,
+      "max_waist_leg_step_deg": 5.381444454193115,
+      "peak_joint_column": 13,
+      "peak_frame": 129
+    },
+    "50Hz": {
+      "max_joint_step_deg": 12.673196792602539,
+      "max_waist_leg_step_deg": 12.673196792602539,
+      "peak_joint_column": 13,
+      "peak_frame": 54
+    },
+    "knee_plane_reversals": 0,
+    "reversed_frames": [],
+    "thigh_backwards": 0,
+    "backwards_frames": []
+  },
+  "wipe_arm": {
+    "root_waist_legs_unchanged": true,
+    "120Hz": {
+      "max_joint_step_deg": 1.9188663959503174,
+      "max_waist_leg_step_deg": 1.0291831493377686,
+      "peak_joint_column": 27,
+      "peak_frame": 1217
+    },
+    "50Hz": {
+      "max_joint_step_deg": 4.594056606292725,
+      "max_waist_leg_step_deg": 1.1781340837478638,
+      "peak_joint_column": 27,
+      "peak_frame": 507
+    },
+    "knee_plane_reversals": 0,
+    "reversed_frames": [],
+    "thigh_backwards": 0,
+    "backwards_frames": []
+  }
+}
