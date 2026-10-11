@@ -62,6 +62,7 @@ def test_lafan1_chocolate_short_clip_retargets_and_exports(filename, tmp_path):
     convert_csv_to_npz(
         csv_path, npz_path, "chocolate",
         input_fps=source.sample_rate, output_fps=50.0,
+        out_beyondmimic=True,
     )
 
     with np.load(npz_path) as exported:

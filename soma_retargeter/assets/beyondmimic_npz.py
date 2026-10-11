@@ -1,4 +1,4 @@
-"""BeyondMimic-compatible motion export helpers.
+"""Motion resampling and NPZ export helpers.
 
 The input frame layout is the internal SOMA layout: root translation (m),
 root quaternion (Newton xyzw), followed by joint coordinates (rad).
@@ -65,17 +65,23 @@ def quaternion_angular_velocity(quaternions_xyzw: np.ndarray, fps: float) -> np.
 
 
 def save_npz(path: str | Path, *, fps: float, joint_pos: np.ndarray,
-             joint_vel: np.ndarray, body_pos_w: np.ndarray, body_quat_w: np.ndarray,
+             joint_vel: np.ndarray, body_pos_w: np.ndarray, body_quat_xyzw: np.ndarray,
              body_lin_vel_w: np.ndarray, body_ang_vel_w: np.ndarray,
              joint_names: list[str] | None = None,
-             body_names: list[str] | None = None) -> None:
-    """Write the BeyondMimic motion fields and optional name metadata."""
+             body_names: list[str] | None = None,
+             out_beyondmimic: bool = False) -> None:
+    """Write motion fields using xyzw by default or BeyondMimic's wxyz order."""
     payload = dict(
         fps=np.float32(fps), joint_pos=np.asarray(joint_pos, dtype=np.float32),
         joint_vel=np.asarray(joint_vel, dtype=np.float32), body_pos_w=np.asarray(body_pos_w, dtype=np.float32),
-        body_quat_w=np.asarray(body_quat_w, dtype=np.float32), body_lin_vel_w=np.asarray(body_lin_vel_w, dtype=np.float32),
+        body_lin_vel_w=np.asarray(body_lin_vel_w, dtype=np.float32),
         body_ang_vel_w=np.asarray(body_ang_vel_w, dtype=np.float32),
     )
+    quaternions = np.asarray(body_quat_xyzw, dtype=np.float32)
+    if out_beyondmimic:
+        payload["body_quat_w"] = quaternions[..., [3, 0, 1, 2]]
+    else:
+        payload["body_quat_xyzw"] = quaternions
     if joint_names is not None:
         payload["joint_names"] = np.asarray(joint_names)
     if body_names is not None:

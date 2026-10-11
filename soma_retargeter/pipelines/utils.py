@@ -13,6 +13,7 @@ import soma_retargeter.io.utils as utils
 import soma_retargeter.io.usd as usd_utils
 import soma_retargeter.utils.newton_utils as newton_utils
 from soma_retargeter.assets.lafan1 import load_lafan1_bvh
+from soma_retargeter.assets.g1php import load_g1php_npz
 from soma_retargeter.assets.smplx import load_smplx_npz
 from soma_retargeter.io.bvh import load_bvh
 
@@ -41,15 +42,17 @@ class SourceType(IntEnum):
     SOMA = auto()
     SMPLX = auto()
     LAFAN1 = auto()
+    G1PHP = auto()
 
 _SOURCE_TYPE_TO_STR = {
     SourceType.SOMA: "soma",
     SourceType.SMPLX: "smplx",
     SourceType.LAFAN1: "lafan1",
+    SourceType.G1PHP: "g1php",
 }
 _STR_TO_SOURCE_TYPE = {s : t for t, s in _SOURCE_TYPE_TO_STR.items()}
 
-_SOURCE_EXTENSIONS = {"soma": ".bvh", "smplx": ".npz", "lafan1": ".bvh"}
+_SOURCE_EXTENSIONS = {"soma": ".bvh", "smplx": ".npz", "lafan1": ".bvh", "g1php": ".npz"}
 
 def motion_source_descriptor(source):
     """Return the legacy source loader contract used by the converter UI."""
@@ -58,6 +61,7 @@ def motion_source_descriptor(source):
         "soma": (load_bvh, False),
         "smplx": (load_smplx_npz, True),
         "lafan1": (load_lafan1_bvh, True),
+        "g1php": (load_g1php_npz, True),
     }
     try:
         loader, identity = loaders[source_name]
@@ -128,7 +132,7 @@ def get_source_model_mesh(source: SourceType, skeleton) -> dict:
             '/OUTPUT/c_geometry_grp',
             '/OUTPUT/c_skeleton_grp/Root')
 
-    if source in (SourceType.SMPLX, SourceType.LAFAN1):
+    if source in (SourceType.SMPLX, SourceType.LAFAN1, SourceType.G1PHP):
         return None
 
     raise ValueError(f"Unknown source type {source}.")
@@ -149,7 +153,7 @@ def get_source_zero_pose_asset_path(source:SourceType):
     if source == SourceType.SOMA:
         return str(utils.get_asset_file('soma', 'soma_zero_frame0.bvh'))
 
-    if source in (SourceType.SMPLX, SourceType.LAFAN1):
+    if source in (SourceType.SMPLX, SourceType.LAFAN1, SourceType.G1PHP):
         return None
 
     raise ValueError(f"Unknown source type {source}.")

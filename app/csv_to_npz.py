@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert soma-retargeter CSV motion to a BeyondMimic-style NPZ."""
+"""Convert soma-retargeter CSV motion to a resampled NPZ."""
 
 from __future__ import annotations
 
@@ -19,8 +19,13 @@ from soma_retargeter.pipelines import utils as pipeline_utils
 
 
 def convert_csv_to_npz(csv_path: str | Path, npz_path: str | Path, robot_type: str,
-                       input_fps: float = 30.0, output_fps: float | None = None) -> None:
-    """Load a retargeted CSV, evaluate Newton FK, and save motion tensors."""
+                       input_fps: float = 30.0, output_fps: float | None = None,
+                       out_beyondmimic: bool = False) -> None:
+    """Load a retargeted CSV, evaluate Newton FK, and save motion tensors.
+
+    Quaternion arrays use xyzw by default. Set ``out_beyondmimic`` to retain
+    the legacy BeyondMimic ``body_quat_w`` field in wxyz order.
+    """
     output_fps = input_fps if output_fps is None else output_fps
     csv_config = get_csv_config_for_target(robot_type)
     buffer = load_csv(str(csv_path), fps=input_fps, csv_config=csv_config)
@@ -44,8 +49,6 @@ def convert_csv_to_npz(csv_path: str | Path, npz_path: str | Path, robot_type: s
 
     body_pos = np.asarray(body_pos, dtype=np.float32)
     body_quat_xyzw = np.asarray(body_quat, dtype=np.float32)
-    # BeyondMimic/Isaac Lab convention is wxyz; Newton stores xyzw.
-    body_quat_wxyz = body_quat_xyzw[..., [3, 0, 1, 2]]
     joint_pos = frames[:, 7:]
     joint_vel = finite_difference(joint_pos, output_fps)
     body_lin_vel = finite_difference(body_pos, output_fps)
@@ -63,9 +66,10 @@ def convert_csv_to_npz(csv_path: str | Path, npz_path: str | Path, robot_type: s
             csv_header = next(csv.reader(stream))
     joint_names = [str(name).removesuffix("_dof") for name in csv_header[7:]]
     save_npz(npz_path, fps=output_fps, joint_pos=joint_pos, joint_vel=joint_vel,
-             body_pos_w=body_pos, body_quat_w=body_quat_wxyz,
+             body_pos_w=body_pos, body_quat_xyzw=body_quat_xyzw,
              body_lin_vel_w=body_lin_vel, body_ang_vel_w=body_ang_vel,
-             joint_names=joint_names, body_names=body_names)
+             joint_names=joint_names, body_names=body_names,
+             out_beyondmimic=out_beyondmimic)
 
 
 def main() -> None:
@@ -76,8 +80,15 @@ def main() -> None:
     parser.add_argument("--input-fps", type=float,
                         help="Input FPS; inferred from a trailing _<fps>hz filename marker when omitted")
     parser.add_argument("--output-fps", type=float)
+    parser.add_argument(
+        "--out-beyondmimic", action="store_true",
+        help="Write BeyondMimic's body_quat_w field in wxyz order (default: body_quat_xyzw).",
+    )
     args = parser.parse_args()
-    convert_csv_to_npz(args.csv, args.npz, args.robot, args.input_fps, args.output_fps)
+    convert_csv_to_npz(
+        args.csv, args.npz, args.robot, args.input_fps, args.output_fps,
+        out_beyondmimic=args.out_beyondmimic,
+    )
 
 
 if __name__ == "__main__":
