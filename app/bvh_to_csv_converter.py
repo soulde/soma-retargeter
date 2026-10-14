@@ -713,7 +713,8 @@ class Viewer:
                     dst_path.parent.mkdir(parents=True, exist_ok=True)
                     csv_utils.save_csv(
                         dst_path, actuated_joint_names, csv_buffer,
-                        csv_profile=csv_utils.get_csv_profile_for_target(self.config["retarget_target"]))
+                        csv_profile=csv_utils.get_csv_profile_for_target(self.config["retarget_target"]),
+                    )
 
             nb_retargeted_motions += len(batch)
 

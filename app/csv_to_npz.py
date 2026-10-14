@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert soma-retargeter CSV motion to a resampled NPZ."""
+"""Convert retargeted CSV motion to an xyzw NPZ or legacy BeyondMimic wxyz NPZ."""
 
 from __future__ import annotations
 
@@ -15,18 +15,38 @@ from soma_retargeter.io.csv import get_csv_profile_for_target, load_csv
 from soma_retargeter.assets.beyondmimic_npz import (
     finite_difference, quaternion_angular_velocity, resample_motion, save_npz,
 )
+from soma_retargeter.assets.closed_chain_newton import infer_input_fps
 from soma_retargeter.pipelines import utils as pipeline_utils
 
 
 def convert_csv_to_npz(csv_path: str | Path, npz_path: str | Path, robot_type: str,
-                       input_fps: float = 30.0, output_fps: float | None = None,
-                       out_beyondmimic: bool = False) -> None:
+                       input_fps: float | None = None, output_fps: float | None = None,
+                       out_beyondmimic: bool = False,
+                       closure_iterations: int = 100,
+                       closure_tolerance_m: float = 1e-4) -> None:
     """Load a retargeted CSV, evaluate Newton FK, and save motion tensors.
 
     Quaternion arrays use xyzw by default. Set ``out_beyondmimic`` to retain
     the legacy BeyondMimic ``body_quat_w`` field in wxyz order.
     """
+    input_fps = infer_input_fps(csv_path) if input_fps is None else input_fps
     output_fps = input_fps if output_fps is None else output_fps
+    if robot_type == "parallel_closed_chain_16dof":
+        if out_beyondmimic:
+            raise ValueError("Closed-chain AMP export uses the named-joints wxyz schema, not BeyondMimic")
+        from soma_retargeter.assets.closed_chain_newton import convert_closed_chain_csv_to_npz
+
+        convert_closed_chain_csv_to_npz(
+            csv_path,
+            npz_path,
+            robot_type,
+            input_fps=input_fps,
+            output_fps=output_fps,
+            max_constraint_iterations=closure_iterations,
+            constraint_tolerance_m=closure_tolerance_m,
+        )
+        return
+
     csv_profile = get_csv_profile_for_target(robot_type)
     buffer = load_csv(str(csv_path), fps=input_fps, csv_profile=csv_profile)
     frames = np.asarray(buffer.data, dtype=np.float32)
@@ -84,11 +104,15 @@ def main() -> None:
         "--out-beyondmimic", action="store_true",
         help="Write BeyondMimic's body_quat_w field in wxyz order (default: body_quat_xyzw).",
     )
+    parser.add_argument("--closure-iterations", type=int, default=100,
+                        help="Maximum Newton constraint steps per closed-chain output frame")
+    parser.add_argument("--closure-tolerance-m", type=float, default=1e-4,
+                        help="Closed-chain site-position residual threshold for a valid frame")
     args = parser.parse_args()
-    convert_csv_to_npz(
-        args.csv, args.npz, args.robot, args.input_fps, args.output_fps,
-        out_beyondmimic=args.out_beyondmimic,
-    )
+    convert_csv_to_npz(args.csv, args.npz, args.robot, args.input_fps, args.output_fps,
+                       out_beyondmimic=args.out_beyondmimic,
+                       closure_iterations=args.closure_iterations,
+                       closure_tolerance_m=args.closure_tolerance_m)
 
 
 if __name__ == "__main__":

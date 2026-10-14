@@ -23,6 +23,9 @@ dependencies = [
     "defusedxml>=0.7.1",
 ]
 
+[project.optional-dependencies]
+closed-chain = ["mujoco>=3.8,<4"]
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["soma_retargeter*"]
