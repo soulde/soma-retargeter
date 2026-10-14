@@ -5,7 +5,7 @@ from soma_retargeter.animation.animation_buffer import AnimationBuffer
 from soma_retargeter.assets.beyondmimic_npz import resample_motion
 from soma_retargeter.pipelines.soma_retargeting_pipeline import SomaRetargetingPipeline
 from soma_retargeter.robotics.csv_animation_buffer import CSVAnimationBuffer
-from soma_retargeter.io.csv import save_csv,get_csv_config_for_target
+from soma_retargeter.io.csv import save_csv,get_csv_profile_for_target
 from app.csv_to_npz import convert_csv_to_npz
 wp.set_device('cpu');root=Path(__file__).parent;report={}
 (root/'model_sha256.txt').write_text(Path('/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_223711_wipe_bigcircles/model_sha256.txt').read_text())
@@ -40,7 +40,7 @@ for fps in [rate,50.]:
 (root/'audit_all_frames.json').write_text(json.dumps(report,indent=2))
 if any(report[k]['limit_violations'] or report[k]['plane_reversals'] or report[k]['upper_backwards'] for k in [str(rate),'50.0']):
  raise SystemExit('AUDIT_REJECTED: invalid result retained; export skipped')
-csv=root/'crawl09_stageii.csv';assert not csv.exists();save_csv(csv,[],CSVAnimationBuffer.create_from_raw_data(q,rate),csv_config=get_csv_config_for_target('chocolate'))
+csv=root/'crawl09_stageii.csv';assert not csv.exists();save_csv(csv,[],CSVAnimationBuffer.create_from_raw_data(q,rate),csv_profile=get_csv_profile_for_target('chocolate'))
 out=root/'amp_npz50/crawl09_stageii.npz';assert not out.exists();convert_csv_to_npz(csv,out,'chocolate',rate,50.)
 with np.load(out) as z:
  assert float(z['fps'])==50 and z['joint_pos'].shape==(n,23)

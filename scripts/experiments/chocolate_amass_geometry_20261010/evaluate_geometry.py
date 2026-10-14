@@ -2,7 +2,7 @@ from pathlib import Path
 import json,hashlib,numpy as np,warp as wp,newton
 from soma_retargeter.assets.smplx import load_smplx_npz
 from soma_retargeter.pipelines.soma_retargeting_pipeline import SomaRetargetingPipeline
-from soma_retargeter.io.csv import save_csv,get_csv_config_for_target
+from soma_retargeter.io.csv import save_csv,get_csv_profile_for_target
 wp.set_device('cpu')
 root=Path(__file__).parent
 source=Path('/home/jvwei/datasets/RGMT/KIT/952/wipe_arm_bigcircles01_stageii.npz')
@@ -13,7 +13,7 @@ for variant in ['arm_geometry','arm_geometry_axes','arm_geometry_axes_priority']
  p.add_input_motions([a],[wp.transform_identity()],True)
  print('BEGIN',variant,a.num_frames,a.sample_rate,flush=True)
  buf=p.execute()[0];q=np.asarray(buf.data);np.save(root/(variant+'_q.npy'),q)
- save_csv(root/(variant+'.csv'),[],buf,csv_config=get_csv_config_for_target('chocolate'))
+ save_csv(root/(variant+'.csv'),[],buf,csv_profile=get_csv_profile_for_target('chocolate'))
  m=p.ik_model;state=m.state();qd=wp.zeros(m.joint_dof_count);bn={n.rsplit('/',1)[-1]:i for i,n in enumerate(m.body_label)}
  targets=p.input_targets[0][p.num_initialization_frames+p.num_stabilization_frames:]
  errors={k:[] for k in cfg['ik_match_table']};planes=[];backwards=0;reversals=[];lengths={};source_angles=[]

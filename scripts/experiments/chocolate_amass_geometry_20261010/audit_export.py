@@ -5,7 +5,7 @@ from soma_retargeter.animation.animation_buffer import AnimationBuffer
 from soma_retargeter.assets.beyondmimic_npz import resample_motion
 from soma_retargeter.pipelines.soma_retargeting_pipeline import SomaRetargetingPipeline
 from soma_retargeter.robotics.csv_animation_buffer import CSVAnimationBuffer
-from soma_retargeter.io.csv import save_csv,get_csv_config_for_target
+from soma_retargeter.io.csv import save_csv,get_csv_profile_for_target
 from app.csv_to_npz import convert_csv_to_npz
 wp.set_device('cpu');root=Path(__file__).parent;report={}
 source=Path('/home/jvwei/datasets/RGMT/KIT/952/wipe_arm_bigcircles01_stageii.npz')
@@ -36,7 +36,7 @@ for fps in [rate,50.]:
  assert violations==0 and not reversals and not backwards
  report[str(fps)]={'frames':n,'fps':fps,'finite':True,'limit_violations':violations,'plane_reversals':len(reversals),'upper_backwards':len(backwards),'arm_step_max_deg':float(np.degrees(abs(np.diff(qc[:,22:],axis=0))).max()),'position_cm':{k:{'mean':float(np.mean(v)),'max':float(np.max(v))} for k,v in errors.items()}}
  print('AUDIT',fps,json.dumps(report[str(fps)]),flush=True)
-csv=root/'trajectory/wipe_arm_bigcircles01_stageii.csv';assert not csv.exists();save_csv(csv,[],CSVAnimationBuffer.create_from_raw_data(q,rate),csv_config=get_csv_config_for_target('chocolate'))
+csv=root/'trajectory/wipe_arm_bigcircles01_stageii.csv';assert not csv.exists();save_csv(csv,[],CSVAnimationBuffer.create_from_raw_data(q,rate),csv_profile=get_csv_profile_for_target('chocolate'))
 out=root/'trajectory/amp_npz50/wipe_arm_bigcircles01_stageii.npz';assert not out.exists();convert_csv_to_npz(csv,out,'chocolate',rate,50.)
 with np.load(out) as z:
  assert float(z['fps'])==50 and z['joint_pos'].shape==(569,23)
