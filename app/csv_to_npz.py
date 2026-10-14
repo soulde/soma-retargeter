@@ -11,7 +11,7 @@ import numpy as np
 import newton
 import warp as wp
 
-from soma_retargeter.io.csv import get_csv_config_for_target, load_csv
+from soma_retargeter.io.csv import get_csv_profile_for_target, load_csv
 from soma_retargeter.assets.beyondmimic_npz import (
     finite_difference, quaternion_angular_velocity, resample_motion, save_npz,
 )
@@ -27,8 +27,8 @@ def convert_csv_to_npz(csv_path: str | Path, npz_path: str | Path, robot_type: s
     the legacy BeyondMimic ``body_quat_w`` field in wxyz order.
     """
     output_fps = input_fps if output_fps is None else output_fps
-    csv_config = get_csv_config_for_target(robot_type)
-    buffer = load_csv(str(csv_path), fps=input_fps, csv_config=csv_config)
+    csv_profile = get_csv_profile_for_target(robot_type)
+    buffer = load_csv(str(csv_path), fps=input_fps, csv_profile=csv_profile)
     frames = np.asarray(buffer.data, dtype=np.float32)
     frames = resample_motion(frames, input_fps, output_fps)
 
@@ -59,12 +59,12 @@ def convert_csv_to_npz(csv_path: str | Path, npz_path: str | Path, robot_type: s
     # CSV headers describe the exported DoF order; Newton also contains fixed
     # joints (for example toe/wrist links), so builder.joint_label is not a
     # one-to-one list of the 29 coordinates in joint_pos.
-    if csv_config is not None:
-        csv_header = csv_config.csv_header
+    if csv_profile is not None:
+        joint_names = csv_profile["joint_orders"]["retargeting_csv"]
     else:
         with open(csv_path, newline="", encoding="utf-8") as stream:
             csv_header = next(csv.reader(stream))
-    joint_names = [str(name).removesuffix("_dof") for name in csv_header[7:]]
+        joint_names = [str(name).removesuffix("_dof") for name in csv_header[7:]]
     save_npz(npz_path, fps=output_fps, joint_pos=joint_pos, joint_vel=joint_vel,
              body_pos_w=body_pos, body_quat_xyzw=body_quat_xyzw,
              body_lin_vel_w=body_lin_vel, body_ang_vel_w=body_ang_vel,

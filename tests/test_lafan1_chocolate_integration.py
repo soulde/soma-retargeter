@@ -58,7 +58,7 @@ def test_lafan1_chocolate_short_clip_retargets_and_exports(filename, tmp_path):
     csv_path = tmp_path / f"{filename[:-4]}.csv"
     npz_path = tmp_path / f"{filename[:-4]}.npz"
     csv_utils.save_csv(
-        csv_path, [], output, csv_config=csv_utils.get_csv_config_for_target("chocolate"))
+        csv_path, [], output, csv_profile=csv_utils.get_csv_profile_for_target("chocolate"))
     convert_csv_to_npz(
         csv_path, npz_path, "chocolate",
         input_fps=source.sample_rate, output_fps=50.0,

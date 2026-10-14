@@ -5,24 +5,27 @@ import subprocess
 
 import numpy as np
 
-from soma_retargeter.io.csv import get_csv_config_for_target
+from soma_retargeter.io.csv import get_csv_profile_for_target
 
 
 def test_standard_regeneration_exports_original_120hz_csv_directly_to_50hz(tmp_path):
     csv_root = tmp_path / "csv"
     npz_root = tmp_path / "npz"
     csv_root.mkdir()
-    config = get_csv_config_for_target("chocolate")
+    profile = get_csv_profile_for_target("chocolate")
+    header = ["Frame", "root_translateX", "root_translateY", "root_translateZ",
+              "root_rotateX", "root_rotateY", "root_rotateZ"] + [
+                  f"{name}_dof" for name in profile["joint_orders"]["retargeting_csv"]]
     rows = []
     for frame in range(4):
-        row = np.zeros(len(config.csv_header), dtype=float)
+        row = np.zeros(len(header), dtype=float)
         row[0] = frame
         row[3] = 87.0
         row[7] = frame
         rows.append(row)
     with (csv_root / "walk.csv").open("w", newline="") as stream:
         writer = csv.writer(stream)
-        writer.writerow(config.csv_header)
+        writer.writerow(header)
         writer.writerows(rows)
 
     env = os.environ.copy()
