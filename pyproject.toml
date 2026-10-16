@@ -25,6 +25,10 @@ dependencies = [
 
 [project.optional-dependencies]
 closed-chain = ["mujoco>=3.8,<4"]
+sim = [
+    "mujoco-warp>=3.8.0.3,~=3.8.0",
+    "mujoco~=3.8.0",
+]
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -39,3 +43,8 @@ version = { attr = "soma_retargeter.__version__" }
 
 [tool.uv]
 managed = true
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
