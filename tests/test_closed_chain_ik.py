@@ -7,6 +7,59 @@ import pytest
 from soma_retargeter.pipelines.closed_chain_ik import ConstrainedKinematics
 
 
+def test_mujoco_closed_chain_steps_keep_ball_joints_inside_angle_limits():
+    from scipy.spatial.transform import Rotation
+
+    from soma_retargeter.assets.closed_chain_newton import step_mujoco_closed_chain_frame
+    xml = Path(__file__).parents[2] / "soma-parallel/soma_parallel/configs/parallel/mjcf_close/xpang_urdf_aligned.xml"
+    if not xml.exists():
+        pytest.skip("parallel asset package is not available")
+    model = mujoco.MjModel.from_xml_path(str(xml))
+    data = mujoco.MjData(model)
+    data.qpos[:] = model.qpos0
+    data.qvel[:] = 0.0
+    ball_names = ["left_ankle_rod_a_joint", "left_ankle_rod_b_joint",
+                  "right_ankle_rod_a_joint", "right_ankle_rod_b_joint"]
+    for name in ball_names:
+        joint_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name)
+        start = int(model.jnt_qposadr[joint_id])
+        data.qpos[start:start + 4] = Rotation.from_rotvec([np.pi / 2, 0, 0]).as_quat()[[3, 0, 1, 2]]
+    site_pairs = []
+    for equality_id in range(model.neq):
+        if model.eq_type[equality_id] == mujoco.mjtEq.mjEQ_CONNECT:
+            name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_EQUALITY, equality_id)
+            site_pairs.append((
+                mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE, f"{name}_a_site"),
+                mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE, f"{name}_b_site"),
+            ))
+    root_id = int(np.flatnonzero(model.jnt_type == mujoco.mjtJoint.mjJNT_FREE)[0])
+    fixed_qpos = list(range(int(model.jnt_qposadr[root_id]), int(model.jnt_qposadr[root_id]) + 7))
+    fixed_dofs = list(range(int(model.jnt_dofadr[root_id]), int(model.jnt_dofadr[root_id]) + 6))
+    active = [f"{side}_{name}_joint" for side in ["left", "right"] for name in
+              ["hip_pitch", "hip_roll", "hip_yaw", "knee", "ankle_rocker_a", "ankle_rocker_b"]]
+    for name in active:
+        jid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name)
+        fixed_qpos.append(int(model.jnt_qposadr[jid]))
+        fixed_dofs.append(int(model.jnt_dofadr[jid]))
+    mj_model = model
+    mj_model.opt.gravity[:] = 0
+    mj_model.opt.disableflags |= int(mujoco.mjtDisableBit.mjDSBL_CONTACT)
+    mj_model.opt.timestep = .001
+
+    result = step_mujoco_closed_chain_frame(
+        mj_model, data, np.asarray(fixed_qpos), np.asarray(fixed_dofs),
+        data.qpos[np.asarray(fixed_qpos)].copy(), site_pairs,
+        limited_ball_joints=[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name) for name in ball_names],
+        max_iterations=1000, tolerance=1e-4,
+    )
+    assert result.converged
+    for name in ball_names:
+        joint_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name)
+        start = int(model.jnt_qposadr[joint_id])
+        ball_angle = Rotation.from_quat(data.qpos[start:start + 4][[1, 2, 3, 0]]).magnitude()
+        assert ball_angle <= model.jnt_range[joint_id, 1] + 1e-7
+
+
 def mechanism(tmp_path, *, closed=True):
     path = tmp_path / "mechanism.xml"
     path.write_text('''<mujoco><compiler angle="radian"/><worldbody>
@@ -128,6 +181,39 @@ def test_real_parallel_rockers_affect_foot_with_ball_tangent_coordinates():
         kin.forward(kin.close(sample))
         values.append(kin.body_point(body, point))
     np.testing.assert_allclose(projected[:3, column], (values[1]-values[0])/(2*eps), atol=3e-4)
+
+
+def test_real_parallel_closed_chain_ball_rotation_limits_reach_retargeter():
+    from scipy.spatial.transform import Rotation
+
+    xml = Path(__file__).parents[2] / "soma-parallel/soma_parallel/configs/parallel/mjcf_close/xpang_urdf_aligned.xml"
+    if not xml.exists():
+        pytest.skip("parallel asset package is not available")
+    model = mujoco.MjModel.from_xml_path(str(xml))
+    ball_names = [
+        "left_ankle_rod_a_joint", "left_ankle_rod_b_joint",
+        "right_ankle_rod_a_joint", "right_ankle_rod_b_joint",
+    ]
+    expected_limit = np.pi / 4.0
+    for name in ball_names:
+        joint = model.joint(name)
+        assert model.jnt_limited[joint.id]
+        np.testing.assert_allclose(model.jnt_range[joint.id], [0.0, expected_limit], atol=1e-12)
+
+    active = [f"{side}_{name}_joint" for side in ["left", "right"] for name in
+              ["hip_pitch", "hip_roll", "hip_yaw", "knee", "ankle_rocker_a", "ankle_rocker_b"]]
+    kin = ConstrainedKinematics(model, active)
+    assert set(kin.ball_joints) == {model.joint(name).id for name in ball_names}
+    q = model.qpos0.copy()
+    for name in ball_names:
+        joint = model.joint(name)
+        start = int(joint.qposadr[0])
+        q[start:start + 4] = Rotation.from_rotvec([np.pi / 2.0, 0.0, 0.0]).as_quat()[[3, 0, 1, 2]]
+    limited = kin.limit(q)
+    for name in ball_names:
+        start = int(model.joint(name).qposadr[0])
+        rotation = Rotation.from_quat(limited[start:start + 4][[1, 2, 3, 0]])
+        assert rotation.magnitude() == pytest.approx(expected_limit)
 
 
 def test_adapter_pose_jacobian_and_optimizer_use_constrained_motor_response(monkeypatch):

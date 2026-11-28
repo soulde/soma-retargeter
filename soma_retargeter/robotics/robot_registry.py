@@ -18,6 +18,7 @@ class RobotTarget:
     desc: dict
     retarget_configs: dict
     profile_path: str | None = None
+    csv_config_factory: Callable | None = None
 
 
 @dataclass
@@ -34,8 +35,8 @@ class TargetRobot:
     get_mjcf_path: Callable[[], Path]
     retargeter_configs: dict[str, str] | None = None
     profile_path: Path | None = None
-    # Accepted for older target plugins during migration; new CSV I/O reads
-    # declarative profile data and does not instantiate this adapter.
+    # Optional adapter for CSV layouts that cannot be represented by a joint
+    # ordering profile alone (for example, active coordinates in a closed chain).
     csv_config_factory: Callable | None = None
 
 
@@ -90,6 +91,7 @@ class RobotRegistry:
             retarget_configs=configs,
             profile_path=(str(Path(robot.profile_path).resolve())
                           if robot.profile_path is not None else None),
+            csv_config_factory=robot.csv_config_factory,
         )
 
     def register(self, robot: TargetRobot):

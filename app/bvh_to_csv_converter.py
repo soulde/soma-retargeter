@@ -210,7 +210,9 @@ class Viewer:
     def load_csv_file(self, path):
         target = self.retarget_target_options[self.retarget_target_idx]
         profile = csv_utils.get_csv_profile_for_target(target)
-        self.robot_csv_animation_buffers[0] = csv_utils.load_csv(path, csv_profile=profile)
+        config = csv_utils.get_csv_config_for_target(target)
+        self.robot_csv_animation_buffers[0] = csv_utils.load_csv(
+            path, csv_profile=profile, csv_config=config)
         self.compute_playback_total_time()
 
     def load_bvh_file(self, path):
@@ -545,7 +547,8 @@ class Viewer:
                     target = self.retarget_target_options[self.retarget_target_idx]
                     csv_utils.save_csv(
                         save_path, self.actuated_joint_names, self.robot_csv_animation_buffers[0],
-                        csv_profile=csv_utils.get_csv_profile_for_target(target))
+                        csv_profile=csv_utils.get_csv_profile_for_target(target),
+                        csv_config=csv_utils.get_csv_config_for_target(target))
 
             if self.robot_csv_animation_buffers[0] is None:
                 ui.end_disabled()
@@ -714,6 +717,7 @@ class Viewer:
                     csv_utils.save_csv(
                         dst_path, actuated_joint_names, csv_buffer,
                         csv_profile=csv_utils.get_csv_profile_for_target(self.config["retarget_target"]),
+                        csv_config=csv_utils.get_csv_config_for_target(self.config["retarget_target"]),
                     )
 
             nb_retargeted_motions += len(batch)

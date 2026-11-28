@@ -23,6 +23,14 @@ def get_csv_profile_for_target(target: str):
         return json.load(stream)
 
 
+def get_csv_config_for_target(target: str):
+    """Instantiate a target-specific adapter for non-standard CSV layouts."""
+    from soma_retargeter.robotics.robot_registry import registry
+
+    factory = registry.get(target).csv_config_factory
+    return factory() if factory is not None else None
+
+
 def _csv_joint_names(profile, actuated_joint_names=None):
     if profile is None:
         return list(actuated_joint_names or [])
@@ -35,7 +43,7 @@ def _csv_joint_names(profile, actuated_joint_names=None):
     return names
 
 
-def load_csv(file_path: str, fps: float = 120.0, csv_profile=None) -> CSVAnimationBuffer:
+def load_csv(file_path: str, fps: float = 120.0, csv_profile=None, csv_config=None) -> CSVAnimationBuffer:
     """
     Load a robot motion CSV file into a ``CSVAnimationBuffer``.
     Args:
@@ -49,6 +57,8 @@ def load_csv(file_path: str, fps: float = 120.0, csv_profile=None) -> CSVAnimati
     with open(file_path, 'r', encoding='utf-8') as f:
         print(f"[INFO]: Loading CSV [{file_path}]")
         header = next(csv.reader(f), [])
+        if csv_config is not None and header != csv_config.csv_header:
+            raise ValueError("CSV header does not match target CSV adapter")
         expected_header = _CSV_EXPORT_ROOT_TITLE + [
             f"{name}_dof" for name in _csv_joint_names(csv_profile)
         ]
@@ -59,6 +69,9 @@ def load_csv(file_path: str, fps: float = 120.0, csv_profile=None) -> CSVAnimati
         if csv_data.ndim == 1:
             csv_data = csv_data[np.newaxis, :]
         num_frames = csv_data.shape[0]
+        if csv_config is not None:
+            animation_data = np.stack([csv_config.to_anim_frame(row) for row in csv_data])
+            return CSVAnimationBuffer.create_from_raw_data(animation_data, fps)
         joint_names = _csv_joint_names(csv_profile)
         if csv_profile is not None and csv_data.shape[1] != 7 + len(joint_names):
             raise ValueError(f"CSV has {csv_data.shape[1] - 7} joints; profile declares {len(joint_names)}")
@@ -80,7 +93,8 @@ def load_csv(file_path: str, fps: float = 120.0, csv_profile=None) -> CSVAnimati
         return CSVAnimationBuffer.create_from_raw_data(anim_data, fps)
 
 
-def save_csv(file_path: str, actuated_joint_names: list[str], buffer: CSVAnimationBuffer, csv_profile=None) -> None:
+def save_csv(file_path: str, actuated_joint_names: list[str], buffer: CSVAnimationBuffer,
+             csv_profile=None, csv_config=None) -> None:
     """
     Save a ``CSVAnimationBuffer`` to a robot motion CSV file.
 
@@ -98,6 +112,11 @@ def save_csv(file_path: str, actuated_joint_names: list[str], buffer: CSVAnimati
 
     with open(file_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
+        if csv_config is not None:
+            writer.writerow(csv_config.csv_header)
+            for i in range(buffer.num_frames):
+                writer.writerow(csv_config.to_csv_row(i, buffer.get_data(i)))
+            return
         joint_names = _csv_joint_names(csv_profile, actuated_joint_names)
         writer.writerow(_CSV_EXPORT_ROOT_TITLE + [f"{name}_dof" for name in joint_names])
 

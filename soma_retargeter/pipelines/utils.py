@@ -35,6 +35,7 @@ def _get_registered_robot(target):
         get_mjcf_path=lambda: Path(get_target_asset_path(target)["xml_path"]),
         retargeter_configs=entry.retarget_configs,
         profile_path=Path(entry.profile_path) if entry.profile_path else None,
+        csv_config_factory=entry.csv_config_factory,
     )
 
 class SourceType(IntEnum):

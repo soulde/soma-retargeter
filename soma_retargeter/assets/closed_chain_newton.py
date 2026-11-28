@@ -94,6 +94,99 @@ def iterate_constraint_steps(
     return ConstraintStepResult(max_iterations, residual, False)
 
 
+def step_mujoco_closed_chain_frame(
+    model,
+    data,
+    fixed_qpos_indices: np.ndarray,
+    fixed_dof_indices: np.ndarray,
+    target_qpos: np.ndarray,
+    site_pairs: list[tuple[int, int]],
+    limited_ball_joints: list[int] | None = None,
+    *,
+    max_iterations: int,
+    tolerance: float,
+) -> ConstraintStepResult:
+    """Step a MuJoCo closed chain while prescribing root and active coordinates."""
+    import mujoco
+    from scipy.spatial.transform import Rotation
+
+    fixed_qpos_indices = np.asarray(fixed_qpos_indices, dtype=np.int64)
+    fixed_dof_indices = np.asarray(fixed_dof_indices, dtype=np.int64)
+    target_qpos = np.asarray(target_qpos, dtype=np.float64)
+    if fixed_qpos_indices.shape != target_qpos.shape:
+        raise ValueError("fixed_qpos_indices and target_qpos must have matching shapes")
+    if max_iterations < 1 or not np.isfinite(tolerance) or tolerance <= 0:
+        raise ValueError("max_iterations and tolerance must be positive")
+    if not site_pairs:
+        raise ValueError("At least one closed-chain site pair is required")
+    limited_ball_joints = list(limited_ball_joints or [])
+
+    def project_ball_limits() -> None:
+        for joint_id in limited_ball_joints:
+            if not model.jnt_limited[joint_id]:
+                continue
+            start = int(model.jnt_qposadr[joint_id])
+            q0 = model.qpos0[start:start + 4]
+            q = data.qpos[start:start + 4]
+            reference = Rotation.from_quat(q0[[1, 2, 3, 0]])
+            current = Rotation.from_quat(q[[1, 2, 3, 0]])
+            relative = reference.inv() * current
+            angle = float(relative.magnitude())
+            lower, upper = model.jnt_range[joint_id]
+            if angle > upper:
+                projected = reference * Rotation.from_rotvec(relative.as_rotvec() * (upper / angle))
+                xyzw = projected.as_quat()
+                data.qpos[start:start + 4] = xyzw[[3, 0, 1, 2]]
+            elif angle < lower:
+                # Ball-joint ranges are normally [0, upper]; a positive lower
+                # bound has no unique nearest orientation at the identity.
+                raise ValueError(f"Ball joint {joint_id} has unsupported positive lower limit {lower}")
+
+    best_state: tuple[np.ndarray, np.ndarray] | None = None
+    best_residual = float("inf")
+
+    def set_fixed_coordinates() -> None:
+        data.qpos[fixed_qpos_indices] = target_qpos
+        data.qvel[fixed_dof_indices] = 0.0
+
+    def position_residual() -> float:
+        nonlocal best_state, best_residual
+        set_fixed_coordinates()
+        project_ball_limits()
+        mujoco.mj_forward(model, data)
+        residual = max(
+            float(np.linalg.norm(data.site_xpos[a] - data.site_xpos[b]))
+            for a, b in site_pairs
+        )
+        if residual < best_residual:
+            best_residual = residual
+            best_state = (data.qpos.copy(), data.qvel.copy())
+        return residual
+
+    def step() -> None:
+        set_fixed_coordinates()
+        mujoco.mj_step(model, data)
+        project_ball_limits()
+
+    initial_residual = position_residual()
+    if initial_residual <= tolerance:
+        result = ConstraintStepResult(0, initial_residual, True)
+    else:
+        result = iterate_constraint_steps(
+            set_fixed_coordinates,
+            step,
+            position_residual,
+            max_iterations=max_iterations,
+            tolerance=tolerance,
+        )
+    if best_state is not None:
+        data.qpos[:] = best_state[0]
+        data.qvel[:] = best_state[1]
+        set_fixed_coordinates()
+        mujoco.mj_forward(model, data)
+    return ConstraintStepResult(result.iterations, best_residual, best_residual <= tolerance)
+
+
 def convert_closed_chain_csv_to_npz(
     csv_path: str | Path,
     npz_path: str | Path,
@@ -108,6 +201,7 @@ def convert_closed_chain_csv_to_npz(
     import mujoco
     import newton
     import warp as wp
+    from scipy.spatial.transform import Rotation
 
     from soma_retargeter.assets.beyondmimic_npz import (
         finite_difference,
@@ -132,35 +226,37 @@ def convert_closed_chain_csv_to_npz(
     builder = newton.ModelBuilder()
     builder.add_mjcf(xml_path, enable_self_collisions=False)
     model = builder.finalize(device="cpu")
-    model.gravity = wp.array([wp.vec3(0.0, 0.0, 0.0)], dtype=wp.vec3, device=model.device)
     labels = list(model.joint_label)
     q_starts = model.joint_q_start.numpy()
-    qd_starts = model.joint_qd_start.numpy()
     joint_ids = {label.rsplit("/", 1)[-1]: i for i, label in enumerate(labels)}
-    coordinate_starts = resolve_joint_coordinate_indices(labels, q_starts, csv_joint_names)
     for name in csv_joint_names:
         if int(model.joint_type.numpy()[joint_ids[name]]) != int(newton.JointType.REVOLUTE):
             raise ValueError(f"CSV coordinate {name!r} is not a scalar revolute joint")
-    velocity_starts = np.asarray(
-        [int(qd_starts[joint_ids[name]]) for name in csv_joint_names], dtype=np.int64
-    )
-
-    # Preserve warm-started passive coordinates but prescribe root and all CSV
-    # revolute coordinates exactly before every Newton step (no PD actuators).
-    target_coordinates = np.concatenate((np.arange(7, dtype=np.int64), coordinate_starts))
-    solver = newton.solvers.SolverMuJoCo(
-        model, use_mujoco_cpu=True, iterations=100, integrator="implicitfast"
-    )
-    state_a, state_b = model.state(), model.state()
-    control = model.control()
-    base_qd = np.arange(6, dtype=np.int64)
-    target_velocities = np.concatenate((base_qd, velocity_starts))
-    source_targets = np.concatenate((frames[:, :7], frames[:, 7:]), axis=1)
-    if source_targets.shape[1] != len(target_coordinates):
-        raise ValueError("CSV joint values do not match the resolved Newton coordinates")
 
     mj_model = mujoco.MjModel.from_xml_path(str(xml_path))
     mj_data = mujoco.MjData(mj_model)
+    mj_model.opt.gravity[:] = 0.0
+    mj_model.opt.disableflags |= int(mujoco.mjtDisableBit.mjDSBL_CONTACT)
+    mj_model.opt.timestep = 1.0 / 1000.0
+    mj_model.opt.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
+    mj_joint_ids = {
+        mujoco.mj_id2name(mj_model, mujoco.mjtObj.mjOBJ_JOINT, jid): jid
+        for jid in range(mj_model.njnt)
+    }
+    free_joint_ids = np.flatnonzero(mj_model.jnt_type == mujoco.mjtJoint.mjJNT_FREE)
+    if len(free_joint_ids) != 1:
+        raise ValueError(f"Expected one floating root joint, found {len(free_joint_ids)}")
+    root_joint_id = int(free_joint_ids[0])
+    root_qpos_start = int(mj_model.jnt_qposadr[root_joint_id])
+    root_dof_start = int(mj_model.jnt_dofadr[root_joint_id])
+    active_mj_joint_ids = [mj_joint_ids[name] for name in csv_joint_names]
+    if any(mj_model.jnt_type[jid] != mujoco.mjtJoint.mjJNT_HINGE for jid in active_mj_joint_ids):
+        raise ValueError("Closed-chain CSV coordinates must map to MuJoCo hinge joints")
+    active_qpos = np.asarray([mj_model.jnt_qposadr[jid] for jid in active_mj_joint_ids], dtype=np.int64)
+    active_dofs = np.asarray([mj_model.jnt_dofadr[jid] for jid in active_mj_joint_ids], dtype=np.int64)
+    fixed_qpos_indices = np.concatenate((np.arange(root_qpos_start, root_qpos_start + 7), active_qpos))
+    fixed_dof_indices = np.concatenate((np.arange(root_dof_start, root_dof_start + 6), active_dofs))
+
     site_pairs = []
     for equality_id in range(mj_model.neq):
         if mj_model.eq_type[equality_id] == mujoco.mjtEq.mjEQ_CONNECT:
@@ -172,99 +268,102 @@ def convert_closed_chain_csv_to_npz(
             site_pairs.append((site_a, site_b))
     if not site_pairs:
         raise ValueError("Closed-chain MJCF has no connect equalities to validate")
+    limited_ball_joint_ids = [
+        jid for jid in range(mj_model.njnt)
+        if mj_model.jnt_type[jid] == mujoco.mjtJoint.mjJNT_BALL and mj_model.jnt_limited[jid]
+    ]
 
-    def residual_from_state(state) -> float:
-        joint_q = state.joint_q.numpy()
-        mj_data.qpos[:] = mj_model.qpos0
-        mj_joint_ids = {
-            mujoco.mj_id2name(mj_model, mujoco.mjtObj.mjOBJ_JOINT, jid): jid
-            for jid in range(mj_model.njnt)
-        }
+    frame_q = np.empty((len(frames), model.joint_coord_count), dtype=np.float32)
+    residuals = np.empty(len(frames), dtype=np.float32)
+    converged = np.zeros(len(frames), dtype=bool)
+    initial_newton_q = model.joint_q.numpy().copy()
+    previous_target_qpos = None
+    for frame_index, frame in enumerate(frames):
+        # Each resampled frame is a static constraint solve, not a physical
+        # trajectory integration. Clear passive momentum and warm-start
+        # accelerations so numerical error cannot accumulate across frames.
+        mj_data.qvel[:] = 0.0
+        mj_data.qacc_warmstart[:] = 0.0
+        target_qpos = np.concatenate((
+            frame[:7][[0, 1, 2, 6, 3, 4, 5]],
+            frame[7:],
+        ))
+        # Ramp prescribed motion in small increments. A direct per-frame jump
+        # can inject huge accelerations into the passive rods near a limit.
+        if previous_target_qpos is None:
+            targets = [target_qpos]
+        else:
+            max_joint_delta = float(np.max(np.abs(target_qpos[7:] - previous_target_qpos[7:])))
+            root_rotation_delta = float((
+                Rotation.from_quat(previous_target_qpos[3:7][[1, 2, 3, 0]]).inv()
+                * Rotation.from_quat(target_qpos[3:7][[1, 2, 3, 0]])
+            ).magnitude())
+            subdivisions = max(
+                1,
+                int(np.ceil(max(max_joint_delta / 0.05, root_rotation_delta / np.deg2rad(5.0)))),
+            )
+            targets = []
+            q0 = previous_target_qpos[3:7].copy()
+            q1 = target_qpos[3:7].copy()
+            if np.dot(q0, q1) < 0:
+                q1 *= -1
+            for substep in range(1, subdivisions + 1):
+                alpha = substep / subdivisions
+                intermediate = previous_target_qpos + alpha * (target_qpos - previous_target_qpos)
+                q = (1 - alpha) * q0 + alpha * q1
+                intermediate[3:7] = q / np.linalg.norm(q)
+                targets.append(intermediate)
+        result = None
+        for prescribed in targets:
+            result = step_mujoco_closed_chain_frame(
+                mj_model,
+                mj_data,
+                fixed_qpos_indices,
+                fixed_dof_indices,
+                prescribed,
+                site_pairs,
+                limited_ball_joints=limited_ball_joint_ids,
+                max_iterations=max_constraint_iterations,
+                tolerance=constraint_tolerance_m,
+            )
+            if not result.converged:
+                break
+        previous_target_qpos = target_qpos
+        assert result is not None
+        if not result.converged:
+            raise RuntimeError(
+                f"Closed-chain resampling failed with native MuJoCo limits at frame {frame_index}; "
+                f"residual {result.residual:.6g} m (tolerance {constraint_tolerance_m:.6g} m)"
+            )
+
+        newton_q = initial_newton_q.copy()
         for model_joint_id, label in enumerate(labels):
             name = label.rsplit("/", 1)[-1]
-            if name not in mj_joint_ids:
+            mj_joint_id = mj_joint_ids.get(name)
+            if mj_joint_id is None:
                 continue
-            mj_joint_id = mj_joint_ids[name]
-            q_start = int(q_starts[model_joint_id])
-            q_width = int(q_starts[model_joint_id + 1] - q_start)
+            newton_start = int(q_starts[model_joint_id])
+            newton_width = int(q_starts[model_joint_id + 1] - newton_start)
             mj_start = int(mj_model.jnt_qposadr[mj_joint_id])
             mj_type = mj_model.jnt_type[mj_joint_id]
             mj_width = 7 if mj_type == mujoco.mjtJoint.mjJNT_FREE else (
                 4 if mj_type == mujoco.mjtJoint.mjJNT_BALL else 1
             )
-            if q_width == mj_width:
-                if mj_type == mujoco.mjtJoint.mjJNT_FREE:
-                    joint_kind = "free"
-                elif mj_type == mujoco.mjtJoint.mjJNT_BALL:
-                    joint_kind = "ball"
-                else:
-                    joint_kind = "scalar"
-                mj_data.qpos[mj_start : mj_start + mj_width] = newton_q_to_mujoco_qpos_segment(
-                    joint_q[q_start : q_start + q_width], joint_kind
-                )
-        mujoco.mj_forward(mj_model, mj_data)
-        return max(
-            float(np.linalg.norm(mj_data.site_xpos[a] - mj_data.site_xpos[b]))
-            for a, b in site_pairs
-        )
-
-    frame_q = np.empty((len(frames), model.joint_coord_count), dtype=np.float32)
-    residuals = np.empty(len(frames), dtype=np.float32)
-    converged = np.zeros(len(frames), dtype=bool)
-    for frame_index, target in enumerate(source_targets):
-        best_state: tuple[np.ndarray, np.ndarray] | None = None
-        best_residual = float("inf")
-
-        def set_fixed_coordinates() -> None:
-            joint_q = state_a.joint_q.numpy().copy()
-            joint_q[target_coordinates] = target
-            wp.copy(state_a.joint_q, wp.array(joint_q, dtype=wp.float32, device=model.device))
-            joint_qd = state_a.joint_qd.numpy().copy()
-            joint_qd[target_velocities] = 0.0
-            wp.copy(state_a.joint_qd, wp.array(joint_qd, dtype=wp.float32, device=model.device))
-
-        def step() -> None:
-            nonlocal state_a, state_b
-            solver.step(state_a, state_b, control, None, 1.0 / 1000.0)
-            state_a, state_b = state_b, state_a
-
-        def measure_fixed_state_residual() -> float:
-            nonlocal best_state, best_residual
-            # Measure after restoring the prescribed coordinates. This prevents
-            # free-joint drift from being mistaken for a valid closure solution.
-            set_fixed_coordinates()
-            residual = residual_from_state(state_a)
-            if residual < best_residual:
-                best_residual = residual
-                best_state = (
-                    state_a.joint_q.numpy().copy(),
-                    state_a.joint_qd.numpy().copy(),
-                )
-            return residual
-
-        set_fixed_coordinates()
-        initial_residual = measure_fixed_state_residual()
-        if initial_residual <= constraint_tolerance_m:
-            result = ConstraintStepResult(0, initial_residual, True)
-        else:
-            result = iterate_constraint_steps(
-                set_fixed_coordinates,
-                step,
-                measure_fixed_state_residual,
-                max_iterations=max_constraint_iterations,
-                tolerance=constraint_tolerance_m,
-            )
-        # Keep the best closed state found, rather than exporting a later step
-        # that may have drifted farther from the closure constraints.
-        if best_state is not None:
-            wp.copy(state_a.joint_q, wp.array(best_state[0], dtype=wp.float32, device=model.device))
-            wp.copy(state_a.joint_qd, wp.array(best_state[1], dtype=wp.float32, device=model.device))
-        frame_q[frame_index] = state_a.joint_q.numpy()
-        residuals[frame_index] = best_residual
-        converged[frame_index] = residuals[frame_index] <= constraint_tolerance_m
+            if newton_width != mj_width:
+                continue
+            qpos_segment = mj_data.qpos[mj_start:mj_start + mj_width]
+            if mj_type == mujoco.mjtJoint.mjJNT_FREE:
+                newton_q[newton_start:newton_start + 7] = qpos_segment[[0, 1, 2, 4, 5, 6, 3]]
+            elif mj_type == mujoco.mjtJoint.mjJNT_BALL:
+                newton_q[newton_start:newton_start + 4] = qpos_segment[[1, 2, 3, 0]]
+            else:
+                newton_q[newton_start] = qpos_segment[0]
+        frame_q[frame_index] = newton_q
+        residuals[frame_index] = result.residual
+        converged[frame_index] = result.converged
         if frame_index % 100 == 0 or frame_index == len(frames) - 1:
             print(
-                f"[Newton closed-chain] frame={frame_index}/{len(frames)} "
+                f"[MuJoCo closed-chain] frame={frame_index}/{len(frames)} "
                 f"iterations={result.iterations} residual={residuals[frame_index]:.6g}m "
                 f"converged={converged[frame_index]}",
                 flush=True,
@@ -274,6 +373,7 @@ def convert_closed_chain_csv_to_npz(
     body_ids = [i for i, name in enumerate(body_names_all) if name != "world"]
     body_names = [body_names_all[i] for i in body_ids]
     body_pos, body_quat = [], []
+    state_a = model.state()
     for q_frame in frame_q:
         newton.eval_fk(
             model,
