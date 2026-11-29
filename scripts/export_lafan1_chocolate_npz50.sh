@@ -52,37 +52,74 @@ raise SystemExit(0 if valid else 1)
 PY
 }
 
+is_valid_csv() {
+    local expected_frames actual_lines
+    expected_frames=$(awk '/^Frames:/ {print $2; exit}' "$1" | tr -d '\r')
+    actual_lines=$(wc -l < "$2")
+    [[ "$expected_frames" =~ ^[0-9]+$ ]] &&
+        [[ "$actual_lines" -eq $((expected_frames + 1)) ]] &&
+        [[ $(head -n 1 "$2") == Frame,* ]]
+}
+
 pending=()
 for source_path in "${source_files[@]}"; do
     stem=$(basename "${source_path%.bvh}")
     csv_path="$CSV_ROOT/$stem.csv"
     npz_path="$NPZ_ROOT/$stem.npz"
-    if [[ "$RESUME" == "1" && -s "$csv_path" && -f "$npz_path" ]] && is_valid_npz "$npz_path"; then
+    if [[ "$RESUME" == "1" && -s "$csv_path" && -f "$npz_path" ]] &&
+        is_valid_csv "$source_path" "$csv_path" && is_valid_npz "$npz_path"; then
         echo "Skipping verified output $stem"
         continue
     fi
-    if [[ -e "$npz_path" ]] || { [[ "$SKIP_RETARGET" != "1" ]] && [[ -e "$csv_path" ]]; }; then
-        echo "Incomplete or invalid existing output for $stem; refusing to overwrite" >&2
+    if [[ -e "$npz_path" ]]; then
+        echo "Invalid existing NPZ for $stem; refusing to overwrite" >&2
         exit 1
     fi
+    if [[ -e "$csv_path" ]]; then
+        if ! is_valid_csv "$source_path" "$csv_path"; then
+            echo "Incomplete existing CSV for $stem; refusing to overwrite" >&2
+            exit 1
+        fi
+        echo "Reusing verified CSV for $stem"
+        continue
+    fi
     pending+=("$source_path")
-    ln -s "$source_path" "$stage_root/$(basename "$source_path")"
 done
 
 if [[ "$SKIP_RETARGET" != "1" && ${#pending[@]} -gt 0 ]]; then
-    cat >"$config_path" <<JSON
+    stage_input="$stage_root/input"
+    stage_output="$stage_root/output"
+    mkdir -p "$stage_input" "$stage_output"
+    for source_path in "${pending[@]}"; do
+        stem=$(basename "${source_path%.bvh}")
+        ln -s "$source_path" "$stage_input/$(basename "$source_path")"
+        cat >"$config_path" <<JSON
 {
-  "import_folder": "$stage_root",
-  "export_folder": "$CSV_ROOT",
-  "batch_size": $BATCH_SIZE,
+  "import_folder": "$stage_input",
+  "export_folder": "$stage_output",
+  "batch_size": 1,
   "retargeter": "Newton",
   "retarget_source": "lafan1",
   "retarget_target": "chocolate",
   "retarget_source_facing_direction": "Mujoco"
 }
 JSON
-    cd "$project_root"
-    python app/bvh_to_csv_converter.py --config "$config_path" --viewer null --device "$DEVICE"
+        cd "$project_root"
+        # Release Warp and IK allocations after each clip; reusing one process
+        # across the full LAFAN1 set can exhaust 32 GB of system memory.
+        python app/bvh_to_csv_converter.py --config "$config_path" --viewer null --device "$DEVICE"
+        staged_csv="$stage_output/$stem.csv"
+        if [[ ! -s "$staged_csv" ]] || ! is_valid_csv "$source_path" "$staged_csv"; then
+            echo "Invalid retargeted CSV for $stem: $staged_csv" >&2
+            exit 1
+        fi
+        mv -n -- "$staged_csv" "$CSV_ROOT/$stem.csv"
+        if [[ -e "$staged_csv" ]]; then
+            echo "CSV destination already exists for $stem; refusing to overwrite" >&2
+            exit 1
+        fi
+        unlink "$stage_input/$(basename "$source_path")"
+    done
 fi
 
 for source_path in "${source_files[@]}"; do
@@ -99,8 +136,14 @@ for source_path in "${source_files[@]}"; do
     frame_time=$(awk '/^[[:space:]]*Frame Time:/ {print $3; exit}' "$source_path")
     input_fps=$(awk -v dt="$frame_time" 'BEGIN {if (dt <= 0) exit 1; printf "%.10g", 1.0/dt}')
     cd "$project_root"
-    python app/csv_to_npz.py "$csv_path" "$npz_path" \
+    npz_tmp="$npz_path.partial.$$.npz"
+    python app/csv_to_npz.py "$csv_path" "$npz_tmp" \
         --robot chocolate --input-fps "$input_fps" --output-fps 50
+    if ! is_valid_npz "$npz_tmp"; then
+        echo "Invalid generated NPZ for $stem: $npz_tmp" >&2
+        exit 1
+    fi
+    mv -n -- "$npz_tmp" "$npz_path"
 done
 
 echo "Validated ${#source_files[@]} one-to-one LAFAN1 motions; NPZ output is direct source FPS to 50 Hz"

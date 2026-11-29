@@ -30,6 +30,5 @@ def test_existing_source_descriptors_remain_compatible():
     assert motion_source_descriptor("soma").extension == ".bvh"
     assert motion_source_descriptor("soma").root_transform_is_identity is False
     assert motion_source_descriptor("smplx").extension == ".npz"
-    # SMPL-X motions are converted onto the SOMA skeleton in the SOMA BVH
-    # frame, so they follow the same converter path as soma BVHs.
-    assert motion_source_descriptor("smplx").root_transform_is_identity is False
+    # SMPL-X root transforms are normalized to the pipeline Z-up frame.
+    assert motion_source_descriptor("smplx").root_transform_is_identity is True

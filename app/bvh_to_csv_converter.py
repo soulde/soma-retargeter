@@ -275,7 +275,7 @@ class Viewer:
 
     def step(self):
         self.time += self.frame_dt
-        if self.is_playing:
+        if self.is_playing and not self.viewer.is_paused():
             self.playback_time += self.frame_dt * self.playback_speed
             if self.playback_loop and self.playback_total_time > 0.0:
                 self.playback_time %= self.playback_total_time
@@ -568,8 +568,7 @@ class Viewer:
 
         # All skeletons should be the same, load one as our reference
         if retarget_source == 'smplx' or retarget_source == 'lafan1':
-            # Both loaders normalize their sources in code (smplx onto the
-            # SOMA skeleton, lafan1 into the pipeline frame).
+            # Both loaders normalize their sources into the pipeline frame.
             ref_skeleton, _ = source_descriptor.load(str(batches[0][0]))
         else:
             bvh_importer = bvh_utils.BVHImporter()

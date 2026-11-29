@@ -8,6 +8,89 @@ import newton.ik as ik
 from newton._src.sim.ik.ik_common import IKJacobianType
 
 
+@wp.kernel
+def _joint_angle_residuals(
+    joint_q: wp.array2d(dtype=wp.float32),
+    targets: wp.array2d(dtype=wp.float32),
+    coord_indices: wp.array1d(dtype=wp.int32),
+    problem_idx: wp.array1d(dtype=wp.int32),
+    weight: float,
+    start_idx: int,
+    residuals: wp.array2d(dtype=wp.float32),
+):
+    row, target_idx = wp.tid()
+    residuals[row, start_idx + target_idx] = weight * (
+        joint_q[row, coord_indices[target_idx]] - targets[problem_idx[row], target_idx]
+    )
+
+
+@wp.kernel
+def _joint_angle_jacobian(
+    dof_indices: wp.array1d(dtype=wp.int32),
+    weight: float,
+    start_idx: int,
+    jacobian: wp.array3d(dtype=wp.float32),
+):
+    row, target_idx = wp.tid()
+    jacobian[row, start_idx + target_idx, dof_indices[target_idx]] = weight
+
+
+@wp.kernel
+def _update_joint_angle_targets(
+    problem: int,
+    angles: wp.vec2,
+    targets: wp.array2d(dtype=wp.float32),
+):
+    targets[problem, 0] = angles[0]
+    targets[problem, 1] = angles[1]
+
+
+class IKJointAngleTarget(ik.IKObjective):
+    """Soft two-joint angle target for the left and right G1 elbows."""
+
+    def __init__(self, coord_indices, dof_indices, num_problems, weight):
+        super().__init__()
+        self.num_targets = len(coord_indices)
+        self.coord_indices = wp.array(coord_indices, dtype=wp.int32)
+        self.dof_indices = wp.array(dof_indices, dtype=wp.int32)
+        self.targets = wp.zeros((num_problems, self.num_targets), dtype=wp.float32)
+        self.weight = weight
+
+    def residual_dim(self):
+        return self.num_targets
+
+    def supports_analytic(self):
+        return True
+
+    def set_target_angles(self, problem, angles):
+        wp.launch(
+            _update_joint_angle_targets,
+            dim=1,
+            inputs=[problem, wp.vec2(*angles)],
+            outputs=[self.targets],
+            device=self.device,
+        )
+
+    def compute_residuals(self, body_q, joint_q, model, residuals, start_idx, problem_idx):
+        wp.launch(
+            _joint_angle_residuals,
+            dim=(joint_q.shape[0], self.num_targets),
+            inputs=[joint_q, self.targets, self.coord_indices, problem_idx,
+                    self.weight, start_idx],
+            outputs=[residuals],
+            device=self.device,
+        )
+
+    def compute_jacobian_analytic(self, body_q, joint_q, model, jacobian, joint_S_s, start_idx):
+        wp.launch(
+            _joint_angle_jacobian,
+            dim=(joint_q.shape[0], self.num_targets),
+            inputs=[self.dof_indices, self.weight, start_idx],
+            outputs=[jacobian],
+            device=self.device,
+        )
+
+
 @wp.func
 def _wp_smooth_joint_filter_func(
     x            : wp.float32,

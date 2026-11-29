@@ -104,6 +104,14 @@ def generate_scaler_config(soma_scaler: dict, soma_rest: dict, smplx_rest: dict)
         q_new = q_smplx.inv() * q_soma * R.from_quat(q_offset)
         joint_offsets[smplx_name] = [t_offset, q_new.as_quat().tolist()]  # xyzw
 
+    if soma_scaler["robot_type"] == "unitree_g1":
+        for side in ("left", "right"):
+            for part in ("shoulder", "elbow", "wrist"):
+                joint_scales[f"{side}_{part}"] = 0.88
+    elif soma_scaler["robot_type"] == "chocolate":
+        # Match the pelvis-to-torso target to Chocolate's 0.32 m segment.
+        joint_scales["spine3"] = 1.08
+
     # SMPL-X mocap subjects stand with the pelvis around 0.90 m while the SOMA
     # corpus the original assumption was tuned on sits near 0.95 m; scale the
     # assumption accordingly so the robot is not pulled into a crouch.
@@ -127,7 +135,38 @@ def generate_retargeter_config(soma_config: dict, robot_dir: str) -> dict:
     for soma_name, entry in soma_config["ik_map"].items():
         smplx_name = SOMA_TO_SMPLX[soma_name]
         if smplx_name not in ik_map:
-            ik_map[smplx_name] = entry
+            ik_map[smplx_name] = dict(entry)
+    if robot_dir == "unitree_g1":
+        config["use_local_wrist_rotation"] = True
+        config["elbow_bend_weight"] = 0.5
+        config["elbow_neutral_angle_degrees"] = 98.0
+        # SMPL-X elbow/wrist frames match the SOMA rest pose but their motion
+        # rotations are not reliable G1 link-orientation targets. Enforcing
+        # them folds the arms inward despite reachable hand positions.
+        for side in ("left", "right"):
+            ik_map[f"{side}_shoulder"]["t_weight"] = 0.0
+            ik_map[f"{side}_elbow"]["t_weight"] = 6.0
+            ik_map[f"{side}_elbow"]["r_weight"] = 0.0
+            ik_map[f"{side}_wrist"]["t_weight"] = 4.0
+            ik_map[f"{side}_wrist"]["r_weight"] = 0.01
+            # Keep the hand position objective upstream of the wrist joints.
+            # The 84 mm offset reaches the neutral yaw-link origin.
+            ik_map[f"{side}_wrist"]["t_body"] = f"{side}_wrist_roll_link"
+            ik_map[f"{side}_wrist"]["t_offset"] = [0.084, 0.0, 0.0]
+    elif robot_dir == "chocolate":
+        sole_points = [[x, y, -0.059] for x in (-0.06, 0.1) for y in (-0.04, 0.04)]
+        config["ground_clearance"] = {
+            "height": 0.005,
+            "body_points": {
+                f"{side}_ankle_roll_link": sole_points for side in ("left", "right")
+            },
+        }
+        for side in ("left", "right"):
+            # Keep shoulder orientation guidance, but let elbow and wrist
+            # positions determine arm reach without pulling the shoulder.
+            ik_map[f"{side}_shoulder"].update(t_weight=0.0, r_weight=0.1)
+            ik_map[f"{side}_elbow"].update(t_weight=3.0, r_weight=0.0)
+            ik_map[f"{side}_wrist"]["r_weight"] = 0.0
     config["ik_map"] = ik_map
     return config
 

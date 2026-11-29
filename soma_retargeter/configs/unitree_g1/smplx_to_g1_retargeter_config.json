@@ -10,6 +10,9 @@
   "smooth_joint_filter_weight": 5.5,
   "collision_weight": 0.0,
   "enable_post_processing": true,
+  "use_local_wrist_rotation": true,
+  "elbow_bend_weight": 0.5,
+  "elbow_neutral_angle_degrees": 98.0,
   "smooth_joint_filter_objective_body_masks": {
     "left_shoulder_pitch_link": 0.1,
     "left_shoulder_roll_link": 1.0,
@@ -34,38 +37,40 @@
     "left_shoulder": {
       "t_body": "left_shoulder_roll_link",
       "r_body": "left_shoulder_roll_link",
-      "t_weight": 1.5,
+      "t_weight": 0.0,
       "r_weight": 0.15
     },
     "left_elbow": {
       "t_body": "left_elbow_link",
       "r_body": "left_elbow_link",
-      "t_weight": 1.0,
-      "r_weight": 1.0
+      "t_weight": 6.0,
+      "r_weight": 0.0
     },
     "left_wrist": {
-      "t_body": "left_wrist_yaw_link",
+      "t_body": "left_wrist_roll_link",
       "r_body": "left_wrist_yaw_link",
-      "t_weight": 2.0,
-      "r_weight": 1.2
+      "t_weight": 4.0,
+      "r_weight": 0.01,
+      "t_offset": [0.084, 0.0, 0.0]
     },
     "right_shoulder": {
       "t_body": "right_shoulder_roll_link",
       "r_body": "right_shoulder_roll_link",
-      "t_weight": 1.5,
+      "t_weight": 0.0,
       "r_weight": 0.15
     },
     "right_elbow": {
       "t_body": "right_elbow_link",
       "r_body": "right_elbow_link",
-      "t_weight": 1.0,
-      "r_weight": 1.0
+      "t_weight": 6.0,
+      "r_weight": 0.0
     },
     "right_wrist": {
-      "t_body": "right_wrist_yaw_link",
+      "t_body": "right_wrist_roll_link",
       "r_body": "right_wrist_yaw_link",
-      "t_weight": 2.0,
-      "r_weight": 1.2
+      "t_weight": 4.0,
+      "r_weight": 0.01,
+      "t_offset": [0.084, 0.0, 0.0]
     },
     "left_hip": {
       "t_body": "left_hip_roll_link",

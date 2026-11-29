@@ -5,19 +5,21 @@ import warp as wp
 import numpy as np
 import newton
 import newton.ik as ik
+from scipy.spatial.transform import Rotation
 from tqdm import trange
 
 import soma_retargeter.assets.bvh as bvh_utils
 import soma_retargeter.utils.newton_utils as newton_utils
 import soma_retargeter.utils.io_utils as io_utils
 import soma_retargeter.pipelines.utils as pipeline_utils
-from soma_retargeter.pipelines.ik_objectives import IKSmoothJointFilter
+from soma_retargeter.pipelines.ik_objectives import IKJointAngleTarget, IKSmoothJointFilter
 from soma_retargeter.animation.skeleton import Skeleton, SkeletonInstance
 from soma_retargeter.animation.animation_buffer import AnimationBuffer
 from soma_retargeter.robotics.human_to_robot_scaler import HumanToRobotScaler
 from soma_retargeter.robotics.csv_animation_buffer import CSVAnimationBuffer
 from soma_retargeter.pipelines.feet_stabilizer import FeetStabilizer
 from soma_retargeter.pipelines.joint_limit_clamper import JointLimitClamper
+from soma_retargeter.pipelines.ground_clearance import vertical_ground_correction
 
 _DEFAULT_IK_SOLVER_ITERATIONS = 24
 _DEFAULT_JOINT_LIMIT_OBJECTIVE_WEIGHT = 10.0
@@ -54,6 +56,8 @@ class NewtonPipeline:
         self.target_type = robot_type
         self.input_targets = []
         self.input_sample_rates = []
+        self.input_wrist_joint_angles = []
+        self.input_elbow_joint_angles = []
         self.max_frames = -1
 
         if retarget_config is None:
@@ -68,6 +72,10 @@ class NewtonPipeline:
         self.enable_self_penetration = False
         self.smooth_joint_filter_coord_masks = None
         self.joint_limit_clamper = None
+        self.use_local_wrist_rotation = retargeter_config.get('use_local_wrist_rotation', False)
+        self.elbow_bend_weight = retargeter_config.get('elbow_bend_weight', 0.0)
+        self.elbow_neutral_angle = np.deg2rad(retargeter_config.get('elbow_neutral_angle_degrees', 98.0))
+        self.ground_clearance = retargeter_config.get('ground_clearance')
 
         if self.target_type in pipeline_utils.get_registered_targets():
             self.robot_builder = newton.ModelBuilder()
@@ -80,6 +88,27 @@ class NewtonPipeline:
             self.num_body_count = self.robot_builder.body_count
             self.num_dofs = self.robot_builder.joint_dof_count
             self.ik_model = self._build_model(1)
+            if self.elbow_bend_weight > 0.0:
+                joint_names = [newton_utils.get_name_from_label(label) for label in self.ik_model.joint_label]
+                elbow_joints = [joint_names.index(f'{side}_elbow_joint') for side in ('left', 'right')]
+                self.elbow_coords = self.ik_model.joint_q_start.numpy()[elbow_joints].astype(int).tolist()
+                self.elbow_dofs = self.ik_model.joint_qd_start.numpy()[elbow_joints].astype(int).tolist()
+                self.elbow_lower_limits = self.ik_model.joint_limit_lower.numpy()[self.elbow_dofs]
+                self.elbow_upper_limits = self.ik_model.joint_limit_upper.numpy()[self.elbow_dofs]
+            if self.use_local_wrist_rotation:
+                joint_names = [newton_utils.get_name_from_label(label) for label in self.ik_model.joint_label]
+                q_start = self.ik_model.joint_q_start.numpy()
+                qd_start = self.ik_model.joint_qd_start.numpy()
+                lower = self.ik_model.joint_limit_lower.numpy()
+                upper = self.ik_model.joint_limit_upper.numpy()
+                self.wrist_coords = []
+                self.wrist_limits = []
+                for side in ('left', 'right'):
+                    for axis in ('roll', 'pitch', 'yaw'):
+                        joint = joint_names.index(f'{side}_wrist_{axis}_joint')
+                        self.wrist_coords.append(int(q_start[joint]))
+                        self.wrist_limits.append((lower[qd_start[joint]], upper[qd_start[joint]]))
+                self.wrist_limits = np.asarray(self.wrist_limits)
 
             (
                 self.mapped_joints,
@@ -127,6 +156,8 @@ class NewtonPipeline:
         """
         self.input_targets = []
         self.input_sample_rates = []
+        self.input_wrist_joint_angles = []
+        self.input_elbow_joint_angles = []
         self.max_frames = -1
 
     def add_input_motions(self, buffers: list[AnimationBuffer], offsets: list[wp.transform], scale_animation: bool):
@@ -143,6 +174,7 @@ class NewtonPipeline:
                 configured HumanToRobotScaler.
         """
         offsets = offsets if len(offsets) == len(buffers) else [wp.transform_identity()] * len(buffers)
+        effector_names = self.human_robot_scaler.effector_names()
         for i in trange(len(buffers), desc="[INFO] Converting Motions for Newton"):
             buffer = buffers[i]
             if self.initialization_pose and self.num_initialization_frames > 0:
@@ -154,6 +186,34 @@ class NewtonPipeline:
 
             self.input_targets.append(buffer_effectors[:, self.target_effector_indices, :])
             self.input_sample_rates.append(buffers[i].sample_rate)
+            if self.elbow_bend_weight > 0.0:
+                elbow_angles = []
+                for side in ('left', 'right'):
+                    shoulder = buffer_effectors[:, effector_names.index(f'{side}_shoulder'), :3]
+                    elbow = buffer_effectors[:, effector_names.index(f'{side}_elbow'), :3]
+                    wrist = buffer_effectors[:, effector_names.index(f'{side}_wrist'), :3]
+                    upper = shoulder - elbow
+                    lower = wrist - elbow
+                    lengths = np.linalg.norm(upper, axis=1) * np.linalg.norm(lower, axis=1)
+                    cosine = np.sum(upper * lower, axis=1) / np.maximum(lengths, 1.0e-8)
+                    bend = np.arccos(np.clip(cosine, -1.0, 1.0)) - self.elbow_neutral_angle
+                    elbow_angles.append(bend)
+                elbow_angles = np.stack(elbow_angles, axis=1)
+                self.input_elbow_joint_angles.append(np.clip(
+                    elbow_angles, self.elbow_lower_limits, self.elbow_upper_limits))
+            if self.use_local_wrist_rotation:
+                angles = []
+                joint_offsets = self.human_robot_scaler.mapped_joint_offsets.numpy()
+                names = self.human_robot_scaler.mapped_joints
+                for side in ('left', 'right'):
+                    name = f'{side}_wrist'
+                    source_quats = np.asarray(buffer.local_transforms[:, buffer.skeleton.joint_index(name), 3:7])
+                    offset = Rotation.from_quat(joint_offsets[names.index(name), 3:7])
+                    # Transfer wrist motion relative to the forearm, so the
+                    # different global forearm frames cannot bend the G1 wrist.
+                    local = offset.inv() * Rotation.from_quat(source_quats) * offset
+                    angles.append(local.as_euler('XYZ'))
+                self.input_wrist_joint_angles.append(np.concatenate(angles, axis=1))
 
     def execute(self):
         """
@@ -202,6 +262,11 @@ class NewtonPipeline:
 
         # Add optional objectives
         ik_solver_active_objectives = [*position_objectives, *rotation_objectives]
+        elbow_objective = None
+        if self.elbow_bend_weight > 0.0:
+            elbow_objective = IKJointAngleTarget(
+                self.elbow_coords, self.elbow_dofs, num_envs, self.elbow_bend_weight)
+            ik_solver_active_objectives.append(elbow_objective)
         if self.joint_limit_weight > 0.0:
             ik_solver_active_objectives.append(joint_limit_objective)
         if self.smooth_joint_filter_weight > 0.0:
@@ -243,6 +308,8 @@ class NewtonPipeline:
             for env in range(num_envs):
                 if frame > (len(self.input_targets[env])-1):
                     continue
+                if elbow_objective is not None:
+                    elbow_objective.set_target_angles(env, self.input_elbow_joint_angles[env][frame])
                 frame_targets = self.input_targets[env][frame]
                 for i, target in enumerate(frame_targets):
                     position_objectives[i].set_target_position(env, wp.vec3(*target[0:3]))
@@ -272,14 +339,47 @@ class NewtonPipeline:
                 if frame > (len(self.input_targets[env])-1):
                     continue
 
+                if self.use_local_wrist_rotation:
+                    data[env, self.wrist_coords] = np.clip(
+                        self.input_wrist_joint_angles[env][frame],
+                        self.wrist_limits[:, 0], self.wrist_limits[:, 1])
                 joint_q_data[env][frame] = data[env]
 
             #end_time = time.time()
             #print(f"Time taken for frame {frame}: {end_time - start_time} seconds")
 
-        return [
-            CSVAnimationBuffer.create_from_raw_data(joint_q_data[i][num_frames_to_remove:], self.input_sample_rates[i])
-            for i in range(num_envs)]
+        motions = []
+        for env in range(num_envs):
+            frames = joint_q_data[env][num_frames_to_remove:]
+            if self.ground_clearance is not None:
+                frames = self._align_foot_soles_to_ground(np.stack(frames), self.input_sample_rates[env])
+            motions.append(CSVAnimationBuffer.create_from_raw_data(frames, self.input_sample_rates[env]))
+        return motions
+
+    def _align_foot_soles_to_ground(self, frames, sample_rate):
+        """Shift the floating base using configured sole contact points."""
+        model = self.ik_model
+        state = model.state()
+        body_names = [newton_utils.get_name_from_label(label) for label in model.body_label]
+        contact_points = [
+            (body_names.index(name), np.asarray(points, dtype=np.float32))
+            for name, points in self.ground_clearance['body_points'].items()
+        ]
+        support_heights = np.empty(len(frames), dtype=np.float32)
+        for frame_index, frame in enumerate(frames):
+            wp.copy(model.joint_q, wp.array(frame, dtype=wp.float32))
+            newton.eval_fk(model, model.joint_q, model.joint_qd, state)
+            body_q = state.body_q.numpy()
+            support_heights[frame_index] = min(
+                np.min(body_q[body_index, 2] + Rotation.from_quat(
+                    body_q[body_index, 3:7]).apply(points)[:, 2])
+                for body_index, points in contact_points
+            )
+
+        root_z_coord = int(model.joint_q_start.numpy()[0]) + 2
+        frames[:, root_z_coord] += vertical_ground_correction(
+            support_heights, sample_rate, self.ground_clearance['height'])
+        return frames
 
     def _build_model(self, num_envs: int):
         builder = newton.ModelBuilder()
