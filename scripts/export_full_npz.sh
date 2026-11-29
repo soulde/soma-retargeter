@@ -14,7 +14,7 @@ while IFS= read -r csv; do
     name=${rel##*/}
     stem=${name%.csv}
     mkdir -p "$OUTPUT_ROOT/$robot"
-    python app/csv_to_npz.py "$csv" "$OUTPUT_ROOT/$robot/$stem.npz" --robot "$robot" --input-fps 120 --output-fps 120
+    python app/csv_to_npz.py "$csv" "$OUTPUT_ROOT/$robot/$stem.npz" --robot "$robot" --input-fps 120 --output-fps 120 --out-beyondmimic
 done < <(find "$INPUT_ROOT" -type f -name '*.csv' | sort)
 
 echo "Exported NPZ files to $OUTPUT_ROOT"

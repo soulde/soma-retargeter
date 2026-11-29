@@ -46,8 +46,9 @@ def _rotate_inverse_wxyz(quaternion, vector):
 
 def inspect_npz(path):
     with np.load(path, allow_pickle=False) as data:
+        quat_key = "body_quat_xyzw" if "body_quat_xyzw" in data else "body_quat_w"
         required = (
-            "fps", "joint_pos", "joint_vel", "body_pos_w", "body_quat_w",
+            "fps", "joint_pos", "joint_vel", "body_pos_w", quat_key,
             "body_lin_vel_w", "body_ang_vel_w", "body_names",
         )
         missing = [key for key in required if key not in data]
@@ -58,7 +59,9 @@ def inspect_npz(path):
             return {}, ["nonfinite"]
         names = [str(name) for name in data["body_names"]]
         root = names.index("base") if "base" in names else 0
-        quat = np.asarray(data["body_quat_w"][:, root], dtype=float)
+        quat = np.asarray(data[quat_key][:, root], dtype=float)
+        if quat_key == "body_quat_xyzw":
+            quat = quat[..., [3, 0, 1, 2]]
         linear = _rotate_inverse_wxyz(quat, data["body_lin_vel_w"][:, root])
         angular = _rotate_inverse_wxyz(quat, data["body_ang_vel_w"][:, root])
     return assess_motion(path.name, linear, angular)

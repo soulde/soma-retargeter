@@ -57,39 +57,39 @@
         },
         "LeftArm": {
             "t_body": "left_shoulder_y_link",
-            "r_body": "left_shoulder_y_link",
-            "t_weight": 1.5,
-            "r_weight": 0.15
+            "r_body": "left_shoulder_z_link",
+            "t_weight": 0.0,
+            "r_weight": 1.0
         },
         "LeftForeArm": {
             "t_body": "left_elbow_link",
             "r_body": "left_elbow_link",
-            "t_weight": 2.0,
-            "r_weight": 1.0
+            "t_weight": 1.0,
+            "r_weight": 2.0
         },
         "LeftHand": {
             "t_body": "left_wrist_x_link",
             "r_body": "left_wrist_x_link",
-            "t_weight": 4.0,
-            "r_weight": 1.2
+            "t_weight": 2.0,
+            "r_weight": 0.5
         },
         "RightArm": {
             "t_body": "right_shoulder_y_link",
-            "r_body": "right_shoulder_y_link",
-            "t_weight": 1.5,
-            "r_weight": 0.15
+            "r_body": "right_shoulder_z_link",
+            "t_weight": 0.0,
+            "r_weight": 1.0
         },
         "RightForeArm": {
             "t_body": "right_elbow_link",
             "r_body": "right_elbow_link",
-            "t_weight": 2.0,
-            "r_weight": 1.0
+            "t_weight": 1.0,
+            "r_weight": 2.0
         },
         "RightHand": {
             "t_body": "right_wrist_x_link",
             "r_body": "right_wrist_x_link",
-            "t_weight": 4.0,
-            "r_weight": 1.2
+            "t_weight": 2.0,
+            "r_weight": 0.5
         },
         "LeftUpLeg": {
             "t_body": "left_hip_z_link",

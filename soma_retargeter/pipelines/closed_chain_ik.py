@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import mujoco
 import numpy as np
+from scipy.optimize import minimize
 from scipy.spatial.transform import Rotation
 
 
@@ -127,11 +128,62 @@ class ConstrainedKinematics:
     def projection(self):
         """Return T mapping independent tangent increments to the full tangent."""
         result = np.zeros((self.model.nv, len(self.controlled)))
+        self.closure_correction = np.zeros(self.model.nv)
         result[self.controlled, np.arange(len(self.controlled))] = 1.
         if self.site_pairs:
             c = self.constraint_jacobian()
-            result[self.passive] = -_pinv(c[:, self.passive], self.damping) @ c[:, self.controlled]
+            inverse = _pinv(c[:, self.passive], self.damping)
+            result[self.passive] = -inverse @ c[:, self.controlled]
+            self.closure_correction[self.passive] = -inverse @ self.constraint_error()
         return result
+
+    def bounded_step(self, q, hessian, gradient, projection, correction=None):
+        """LM step subject to linearized limits of active AND passive joints.
+
+        Scalar bounds act on the full projected tangent. Ball cone boundaries
+        use the angle gradient; nonlinear closure/limit checks remain in the
+        line search. Interior problems keep the inexpensive original solve.
+        """
+        step = -np.linalg.solve(hessian, gradient)
+        correction = np.zeros(self.model.nv) if correction is None else correction
+        rows, upper = [], []
+        if len(self.scalar_joints):
+            matrix = projection[self.model.jnt_dofadr[self.scalar_joints]]
+            bounds = self.model.jnt_range[self.scalar_joints]
+            values = q[self.scalar_qpos]
+            rows.extend([matrix, -matrix])
+            bias = correction[self.model.jnt_dofadr[self.scalar_joints]]
+            upper.extend([np.maximum(bounds[:, 1]-values, 0.)-bias,
+                          np.maximum(values-bounds[:, 0], 0.)+bias])
+        if len(self.ball_joints):
+            vectors = Rotation.from_quat(q[self.ball_qpos][:, [1, 2, 3, 0]]).as_rotvec()
+            for joint, vector in zip(self.ball_joints, vectors):
+                angle = np.linalg.norm(vector)
+                if angle > 1e-12:
+                    dof = int(self.model.jnt_dofadr[joint])
+                    rows.append((vector/angle @ projection[dof:dof+3])[None, :])
+                    bias = vector/angle @ correction[dof:dof+3]
+                    upper.append(np.array([max(self.model.jnt_range[joint, 1]-angle, 0.)-bias]))
+        if not rows:
+            return step
+        matrix, bound = np.vstack(rows), np.concatenate(upper)
+        useful = np.linalg.norm(matrix, axis=1) > 1e-12
+        matrix, bound = matrix[useful], bound[useful]
+        if np.all(matrix @ step <= bound + 1e-12):
+            return step
+        # An affine closure repair can require an inward motor increment even
+        # at zero tracking gradient. SLSQP handles the resulting linear bounds.
+        normalization = max(float(np.max(np.diag(hessian))), 1.)
+        h, g = hessian/normalization, gradient/normalization
+        result = minimize(lambda x: .5*x @ h @ x + g @ x,
+                          np.zeros_like(step), jac=lambda x: h @ x + g,
+                          constraints={"type": "ineq", "fun": lambda x: bound-matrix @ x,
+                                       "jac": lambda x: -matrix},
+                          method="SLSQP", options={"ftol": 1e-12, "maxiter": 100})
+        if (not np.isfinite(result.x).all()
+                or np.any(matrix @ result.x > bound + 1e-8)):
+            return np.zeros_like(step)
+        return result.x
 
     def body_point(self, body, local_point):
         return self.data.xpos[body] + self.data.xmat[body].reshape(3, 3) @ local_point
@@ -216,6 +268,25 @@ class ProjectedIKSolver:
         self.rotation_offsets = Rotation.from_quat(
             np.asarray([obj.link_offset_rotation for obj in rotation_objectives])).as_matrix() if rotation_objectives else np.zeros((0, 3, 3))
         self.rotation_weights = np.asarray([obj.weight for obj in rotation_objectives])
+        self.direction_targets = []
+        self.kin.forward(mj_model.qpos0)
+        for entry in config.get("direction_targets", []):
+            start = mujoco.mj_name2id(mj_model, mujoco.mjtObj.mjOBJ_BODY, entry["start_body"])
+            end = mujoco.mj_name2id(mj_model, mujoco.mjtObj.mjOBJ_BODY, entry["end_body"])
+            fraction, weight = float(entry.get("fraction", .5)), float(entry["weight"])
+            if (start < 0 or end < 0 or start not in self.position_bodies
+                    or end not in self.position_bodies or not 0 < fraction <= 1
+                    or not np.isfinite(weight) or weight < 0):
+                raise ValueError("direction targets require mapped bodies, fraction in (0,1], and nonnegative weight")
+            start_index = list(self.position_bodies).index(start)
+            end_index = list(self.position_bodies).index(end)
+            start_point = self.kin.body_point(start, self.position_offsets[start_index])
+            end_point = self.kin.body_point(end, self.position_offsets[end_index])
+            vector = fraction*(end_point-start_point)
+            length = float(np.linalg.norm(vector))
+            if length < 1e-10:
+                raise ValueError("direction reference endpoints coincide")
+            self.direction_targets.append((start_index, end_index, fraction, length, weight))
         self.cost_relative_tolerance = float(config.get("cost_relative_tolerance", 1e-6))
         self.cost_patience = int(config.get("cost_patience", 3))
         if not np.isfinite(self.cost_relative_tolerance) or self.cost_relative_tolerance < 0 or self.cost_patience < 1:
@@ -265,19 +336,36 @@ class ProjectedIKSolver:
         matrices = kin.data.xmat.reshape(-1, 3, 3)
         points = kin.data.xpos[self.position_bodies] + np.einsum(
             "nij,nj->ni", matrices[self.position_bodies], self.position_offsets)
-        position_error = (points-np.asarray(position_targets).reshape(-1, 3))*self.position_weights[:, None]
+        position_targets = np.asarray(position_targets).reshape(-1, 3)
+        position_error = (points-position_targets)*self.position_weights[:, None]
+        direction_errors = []
+        for start_index, end_index, fraction, length, weight in self.direction_targets:
+            direction = position_targets[end_index]-position_targets[start_index]
+            norm = np.linalg.norm(direction)
+            if norm < 1e-10:
+                raise ValueError("direction target endpoints coincide")
+            goal = length*direction/norm
+            # Virtual segment point relative to its start joint. Using both
+            # endpoints also handles intermediate joints in a hip-to-knee
+            # segment instead of incorrectly attaching it to the hip body.
+            actual = fraction*(points[end_index]-points[start_index])
+            direction_errors.append((actual-goal)*weight)
         rotation_error = Rotation.from_matrix(
             target_rotations.transpose(0, 2, 1) @ matrices[self.rotation_bodies] @ self.rotation_offsets
         ).as_rotvec() if len(self.rotation_bodies) else np.zeros((0, 3))
-        residual = np.concatenate([position_error.ravel(), (rotation_error*self.rotation_weights[:, None]).ravel()])
+        residual = np.concatenate([position_error.ravel(), np.asarray(direction_errors).ravel(),
+                                   (rotation_error*self.rotation_weights[:, None]).ravel()])
         if not with_jacobian:
             return residual, None, None
         projection = kin.projection()
-        jacobians, angular = [], {}
+        jacobians, angular, point_jacobians = [], {}, []
         for body, offset, weight in zip(self.position_bodies, self.position_offsets, self.position_weights):
             jp, jr = kin.body_jacobian(int(body), offset)
             angular[body] = jr
-            jacobians.append((jp @ projection)*weight)
+            point_jacobians.append(jp @ projection)
+            jacobians.append(point_jacobians[-1]*weight)
+        for start_index, end_index, fraction, _, weight in self.direction_targets:
+            jacobians.append((point_jacobians[end_index]-point_jacobians[start_index])*fraction*weight)
         for body, error, goal, weight in zip(self.rotation_bodies, rotation_error, target_rotations, self.rotation_weights):
             if body not in angular:
                 _, angular[body] = kin.body_jacobian(int(body), np.zeros(3))
@@ -304,12 +392,14 @@ class ProjectedIKSolver:
             for used in range(1, iterations+1):
                 error, jac, projection = self._evaluate(q, p, r, with_jacobian=True)
                 cost = float(error@error)
-                step = -np.linalg.solve(jac.T@jac + damping*np.eye(jac.shape[1]), jac.T@error)
-                if np.linalg.norm(step) < 1e-7:
+                correction = self.kin.closure_correction
+                step = self.kin.bounded_step(
+                    q, jac.T@jac + damping*np.eye(jac.shape[1]), jac.T@error, projection, correction)
+                if np.linalg.norm(step) < 1e-7 and np.linalg.norm(correction) < 1e-7:
                     break
+                tangent = correction + projection @ step
                 if np.linalg.norm(step) > .2:
-                    step *= .2/np.linalg.norm(step)
-                tangent = projection @ step
+                    tangent *= .2/np.linalg.norm(step)
                 if np.linalg.norm(tangent) > .3:
                     tangent *= .3/np.linalg.norm(tangent)
                 accepted = False

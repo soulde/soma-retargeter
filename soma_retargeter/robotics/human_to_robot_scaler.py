@@ -42,6 +42,15 @@ class HumanToRobotScaler:
         self.mapped_joint_parents = self._build_mapped_joint_parents(joint_indices)
         self.mapped_joint_indices = wp.array(joint_indices, dtype=wp.int32)
         self.mapped_joint_offsets = wp.array([human_joint_offsets[name] for name in self.mapped_joints], dtype=wp.transform)
+        # Optional translations in target world coordinates (meters). Using
+        # the same shift on an arm's effectors preserves both bone lengths.
+        world_offsets = config.get("human_joint_world_offsets", {})
+        unknown = set(world_offsets) - set(self.mapped_joints)
+        if unknown:
+            raise ValueError(f"World offsets reference unmapped joints: {sorted(unknown)}")
+        self.mapped_joint_world_offsets = wp.array(
+            [wp.vec3(*world_offsets.get(name, [0.0, 0.0, 0.0])) for name in self.mapped_joints],
+            dtype=wp.vec3)
 
     def effector_names(self):
         """
@@ -92,12 +101,13 @@ class HumanToRobotScaler:
             in_scale                : wp.float32,
             in_mapped_joint_indices : wp.array(dtype=wp.int32),
             in_mapped_joint_offsets : wp.array(dtype=wp.transform),
+            in_mapped_world_offsets : wp.array(dtype=wp.vec3),
             in_scale_animation      : wp.bool,
             out_result              : wp.array(dtype=wp.transform)
         ):
            HumanToRobotScaler._compute_scaled_effectors(
                in_num_mapped_joints, in_global_pose, in_scale,
-               in_mapped_joint_indices, in_mapped_joint_offsets, in_scale_animation, out_result)
+               in_mapped_joint_indices, in_mapped_joint_offsets, in_mapped_world_offsets, in_scale_animation, out_result)
 
         wp_global_pose = wp.array([wp.transform_identity()] * skeleton_instance.num_joints, dtype=wp.transform)
         wp.launch(
@@ -120,6 +130,7 @@ class HumanToRobotScaler:
                 self.human_scale_ratio,
                 self.mapped_joint_indices,
                 self.mapped_joint_offsets,
+                self.mapped_joint_world_offsets,
                 scale_animation
             ],
             outputs=[wp_effectors])
@@ -168,13 +179,14 @@ class HumanToRobotScaler:
             in_scale                : wp.float32,
             in_mapped_joint_indices : wp.array(dtype=wp.int32),
             in_mapped_joint_offsets : wp.array(dtype=wp.transform),
+            in_mapped_world_offsets : wp.array(dtype=wp.vec3),
             in_scale_animation      : wp.bool,
             out_result              : wp.array2d(dtype=wp.transform)
         ):
             frame_idx = wp.tid()
             HumanToRobotScaler._compute_scaled_effectors(
                in_num_mapped_joints, in_global_pose[frame_idx], in_scale,
-               in_mapped_joint_indices, in_mapped_joint_offsets, in_scale_animation, out_result[frame_idx])
+               in_mapped_joint_indices, in_mapped_joint_offsets, in_mapped_world_offsets, in_scale_animation, out_result[frame_idx])
 
         wp_global_poses = wp.empty(shape=(animation_buffer.num_frames, self.skeleton.num_joints), dtype=wp.transform)
         wp.launch(
@@ -197,6 +209,7 @@ class HumanToRobotScaler:
                 self.human_scale_ratio,
                 self.mapped_joint_indices,
                 self.mapped_joint_offsets,
+                self.mapped_joint_world_offsets,
                 scale_animation
             ],
             outputs=[wp_effectors])
@@ -260,6 +273,7 @@ class HumanToRobotScaler:
         in_scale                : wp.float32,
         in_mapped_joint_indices : wp.array(dtype=wp.int32),
         in_mapped_joint_offsets : wp.array(dtype=wp.transform),
+        in_mapped_world_offsets : wp.array(dtype=wp.vec3),
         in_scale_animation      : wp.bool,
         out_result              : wp.array(dtype=wp.transform)
     ):
@@ -276,4 +290,4 @@ class HumanToRobotScaler:
 
             q = wp.mul(pose_tx.q, offset_tx.q)
             t = scaled_root_t + geocentric_scaled_t + wp.quat_rotate(q, offset_tx.p)
-            out_result[i] = wp.transform(t, q)
+            out_result[i] = wp.transform(t + in_mapped_world_offsets[i], q)

@@ -68,22 +68,90 @@ def generate(lafan1_reference: Path, output_dir: Path) -> None:
         if source == "lafan1":
             soma_matches = legacy_soma.get("ik_map", legacy_soma.get("ik_match_table"))
             matches = {SOMA_TO_LAFAN1[name]: entry for name, entry in soma_matches.items() if name in SOMA_TO_LAFAN1}
+            # Constrain both bone directions and their shared bend plane;
+            # leave wrist orientation weaker than the elbow constraint.
+            for name in ("LeftArm", "RightArm"):
+                matches[name]["t_weight"] = 0.0
+                matches[name]["r_body"] = f"{name.replace('Arm', '').lower()}_shoulder_z_link"
+                matches[name]["r_weight"] = 1.0
+            for name in ("LeftForeArm", "RightForeArm"):
+                matches[name]["t_weight"] = 1.0
+                matches[name]["r_weight"] = 2.0
+            for name in ("LeftHand", "RightHand"):
+                matches[name]["t_weight"] = 2.0
+                matches[name]["r_weight"] = 0.5
         globals_ = np.asarray(skeleton.compute_global_transforms(
             local, get_view_transform_for_source(source, "Mujoco")))
         human_root = "pelvis" if source == "smplx" else "Hips"
+        if source == "lafan1":
+            # Reference clips include world-space travel. Calibrate morphology
+            # around the pelvis, without baking the clip origin into offsets.
+            globals_[:, :2] -= globals_[skeleton.joint_index(human_root), :2].copy()
         hip_height = float(globals_[skeleton.joint_index(human_root), 2])
         if hip_height <= 0:
             raise ValueError(f"{source} reference must have positive pelvis height")
         ratio = float(robot_root[2]) / hip_height
+        if source == "lafan1":
+            # Keep LAFAN1 morphology unscaled: DR02 is taller than the source.
+            ratio = 1.0
+        upper_arm_shifts = {}
+        forearm_alignments = {}
+        upper_arm_alignments = {}
+        if source == "lafan1":
+            for side in ("Left", "Right"):
+                shoulder = globals_[skeleton.joint_index(f"{side}Arm"), :3]
+                elbow = globals_[skeleton.joint_index(f"{side}ForeArm"), :3]
+                # Shift elbow and wrist together to shorten the upper arm
+                # without increasing the forearm segment length.
+                upper_arm_shifts[side] = 0.08 * ratio * (shoulder - elbow)
+                wrist = globals_[skeleton.joint_index(f"{side}Hand"), :3]
+                robot_elbow = body_transforms[bodies[f"{side.lower()}_elbow_link"], :3]
+                robot_wrist = body_transforms[bodies[f"{side.lower()}_wrist_z_link"], :3]
+                robot_shoulder = body_transforms[bodies[f"{side.lower()}_shoulder_y_link"], :3]
+                human_upper = elbow - shoulder
+                robot_upper = robot_elbow - robot_shoulder
+                human_axis = wrist - elbow
+                robot_axis = robot_wrist - robot_elbow
+                human_normal = np.cross(human_upper, human_axis)
+                robot_normal = np.cross(robot_upper, robot_axis)
+                if min(np.linalg.norm(human_normal), np.linalg.norm(robot_normal)) < 1e-8:
+                    raise ValueError(f"{side} calibration arm must be bent to define its elbow plane")
+                human_normal /= np.linalg.norm(human_normal)
+                robot_normal /= np.linalg.norm(robot_normal)
+                upper_arm_alignments[side], _ = Rotation.align_vectors(
+                    [human_upper / np.linalg.norm(human_upper), human_normal],
+                    [robot_upper / np.linalg.norm(robot_upper), robot_normal])
+                forearm_alignments[side], _ = Rotation.align_vectors(
+                    [human_axis / np.linalg.norm(human_axis), human_normal],
+                    [robot_axis / np.linalg.norm(robot_axis), robot_normal])
         offsets = {}
         for name, entry in matches.items():
             human = globals_[skeleton.joint_index(name)]
             robot = body_transforms[bodies[entry["t_body"]]]
             human_rotation = Rotation.from_quat(human[3:])
-            robot_rotation = Rotation.from_quat(robot[3:])
+            robot_rotation = Rotation.from_quat(body_transforms[bodies[entry["r_body"]]][3:])
+            effector_rotation = robot_rotation
+            if source == "lafan1":
+                for side in ("Left", "Right"):
+                    if name == f"{side}Arm":
+                        effector_rotation = upper_arm_alignments[side] * robot_rotation
+                        break
+                    if name in (f"{side}ForeArm", f"{side}Hand"):
+                        # Calibrate the bone axis, rather than forcing a bent
+                        # walking frame's orientation onto neutral robot FK.
+                        effector_rotation = forearm_alignments[side] * robot_rotation
+                        break
+            position_rotation = Rotation.from_quat(robot[3:])
+            translation = position_rotation.inv().apply(robot[:3] - ratio * human[:3]).tolist()
+            if source == "lafan1":
+                translation = [0.0, 0.0, 0.0]
+                for side in ("Left", "Right"):
+                    if name in (f"{side}ForeArm", f"{side}Hand"):
+                        translation = effector_rotation.inv().apply(upper_arm_shifts[side]).tolist()
+                        break
             offsets[name] = [
-                robot_rotation.inv().apply(robot[:3] - ratio * human[:3]).tolist(),
-                (human_rotation.inv() * robot_rotation).as_quat().tolist(),
+                translation,
+                (human_rotation.inv() * effector_rotation).as_quat().tolist(),
             ]
         scaler = {
             "human_type": source, "human_root": human_root,
@@ -92,6 +160,13 @@ def generate(lafan1_reference: Path, output_dir: Path) -> None:
             "reference_joint_q": model.joint_q.numpy().tolist(),
             "human_joint_offsets": offsets,
         }
+        if source == "lafan1":
+            # Lift the whole arm together, preserving the shortened upper arm
+            # and forearm lengths through every frame of the animation.
+            scaler["human_joint_world_offsets"] = {
+                f"{side}{joint}": [0.0, 0.0, 0.03]
+                for side in ("Left", "Right") for joint in ("Arm", "ForeArm", "Hand")
+            }
         config = {key: value for key, value in legacy.items()
                   if key not in ("initialization_pose", "model_height", "feet_stabilizer_config", "ik_map", "ik_match_table", "feet_joint_names", "collision_weight")}
         config.update({

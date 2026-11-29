@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "soma-dr02"
+version = "0.1.0"
+description = "DR02 robot target plugin for soma-retargeter"
+requires-python = ">=3.12"
+dependencies = ["soma-retargeter>=0.1.0"]
+
+[project.entry-points."soma_retargeter.targets"]
+dr02 = "soma_dr02:register"
+
+[tool.setuptools]
+packages = ["soma_dr02"]
+
+[tool.setuptools.package-data]
+soma_dr02 = ["manifest.json"]
+
+[tool.setuptools.data-files]
+"share/soma-dr02/configs/dr02" = ["*.json"]
+"share/soma-dr02/configs/dr02/mjcf" = ["mjcf/*.xml"]
+"share/soma-dr02/configs/dr02/meshes" = ["meshes/*.STL"]
+"share/soma-dr02/assets/robotics/dr02" = ["soma_dr02/manifest.json"]

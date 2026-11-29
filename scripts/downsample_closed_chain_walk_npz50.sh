@@ -2,12 +2,16 @@
 set -uo pipefail
 
 PROJECT_DIR="/home/jvwei/soma-retargeter"
-RUN_DIR="/home/jvwei/datasets/soma_uniform/retargeted/walk_parallel_closed_chain_gpu_20261007"
+RUN_DIR="${1:-/home/jvwei/datasets/soma_uniform/retargeted/walk_parallel_closed_chain_gpu_20261007}"
 CSV_DIR="$RUN_DIR/csv"
 NPZ_DIR="$RUN_DIR/amp_npz50"
 
 cd "$PROJECT_DIR"
 source "$PROJECT_DIR/.venv/bin/activate"
+export PYTHONPATH="$PROJECT_DIR${PYTHONPATH:+:$PYTHONPATH}"
+export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+export MKL_NUM_THREADS=1
 
 if [[ -e "$NPZ_DIR" ]]; then
     echo "Refusing to overwrite existing outputs in $NPZ_DIR" >&2

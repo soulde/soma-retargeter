@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import newton
@@ -36,7 +37,9 @@ def test_dr02_reference_effectors_match_robot_fk(source):
         if not fixture.exists():
             pytest.skip("LAFAN1 calibration clip is not installed")
         skeleton, animation = load_lafan1_bvh(fixture)
-        local = animation.get_local_transforms(0)
+        local = animation.get_local_transforms(0).copy()
+        # Calibration removes the clip's horizontal world placement.
+        local[0, :2] = 0.0
 
     with wp.ScopedDevice("cpu"):
         pipeline = SomaRetargetingPipeline(skeleton, source, "dr02")
@@ -52,8 +55,42 @@ def test_dr02_reference_effectors_match_robot_fk(source):
         for name, entry in config["ik_match_table"].items():
             target = targets[pipeline.human_robot_scaler.effector_names().index(name)]
             robot = state.body_q.numpy()[bodies[entry["t_body"]]]
-            np.testing.assert_allclose(target[:3], robot[:3], atol=2e-5)
+            if source == "lafan1" and name in {
+                "LeftForeArm", "RightForeArm", "LeftHand", "RightHand"
+            }:
+                # Arm positions follow source motion, instead of translating
+                # an arbitrary walking pose onto the robot's neutral arms.
+                human = instance.compute_global_transforms()[skeleton.joint_index(name)]
+                np.testing.assert_allclose(
+                    target[:3], human[:3] * pipeline.human_robot_scaler.human_scale_ratio,
+                    atol=2e-5)
+            else:
+                np.testing.assert_allclose(target[:3], robot[:3], atol=2e-5)
             assert abs(np.dot(target[3:], robot[3:])) > 0.99999
+
+
+def test_dr02_lafan1_calibration_excludes_reference_world_translation():
+    fixture = Path("/home/jvwei/datasets/lafan1/walk1_subject1.bvh")
+    if not fixture.exists():
+        pytest.skip("local LAFAN1 motion is not installed")
+    with wp.ScopedDevice("cpu"):
+        skeleton, animation = load_lafan1_bvh(fixture)
+        pipeline = SomaRetargetingPipeline(skeleton, "lafan1", "dr02")
+        scaler = pipeline.human_robot_scaler
+        # No multi-meter origin or pose-dependent arm-position compensation.
+        assert np.max(np.linalg.norm(scaler.mapped_joint_offsets.numpy()[:, :3], axis=1)) < 0.25
+        instance = SkeletonInstance(skeleton, [0, 0, 0], wp.transform_identity())
+        for frame in (0, 100, 200):
+            instance.set_local_transforms(animation.get_local_transforms(frame))
+            targets = scaler.compute_effectors_from_skeleton(instance, True)
+            pelvis = targets[scaler.effector_names().index("Hips")]
+            expected = animation.get_local_transforms(frame)[0, :2] * scaler.human_scale_ratio
+            np.testing.assert_allclose(pelvis[:2], expected, atol=2e-5)
+            human_pose = instance.compute_global_transforms()
+            for name in ("LeftForeArm", "RightForeArm", "LeftHand", "RightHand"):
+                target = targets[scaler.effector_names().index(name)]
+                expected = human_pose[skeleton.joint_index(name), :3] * scaler.human_scale_ratio
+                np.testing.assert_allclose(target[:3], expected, atol=2e-5)
 
 
 def test_dr02_is_builtin_with_all_three_source_configs():
@@ -65,6 +102,36 @@ def test_dr02_is_builtin_with_all_three_source_configs():
         assert (get_robot_asset_root("dr02") + "/" +
                 config["human_robot_scaler_config"]).endswith(
                     f"configs/dr02/{source}_to_dr02_scaler_config.json")
+
+
+def test_generated_lafan1_dr02_config_prioritizes_arm_positions(tmp_path):
+    from scripts.generate_dr02_configs import generate
+
+    reference = Path("/home/jvwei/datasets/lafan1/walk1_subject1.bvh")
+    if not reference.exists():
+        pytest.skip("LAFAN1 calibration clip is not installed")
+    with wp.ScopedDevice("cpu"):
+        generate(reference, tmp_path)
+    config = json.loads((tmp_path / "lafan1_to_dr02_retargeter_config.json").read_text())
+    scaler = json.loads((tmp_path / "lafan1_to_dr02_scaler_config.json").read_text())
+    assert scaler["human_scale_ratio"] == 1.0
+    for name, (translation, _rotation) in scaler["human_joint_offsets"].items():
+        if name in ("LeftForeArm", "RightForeArm", "LeftHand", "RightHand"):
+            assert np.linalg.norm(translation) > 0.0
+        else:
+            assert translation == [0.0, 0.0, 0.0]
+    for name in ("LeftArm", "RightArm"):
+        assert config["ik_match_table"][name]["r_weight"] == 1.0
+    for name in ("LeftForeArm", "RightForeArm"):
+        assert config["ik_match_table"][name]["r_weight"] == 2.0
+    for name, weight in {
+        "LeftArm": 0.0, "RightArm": 0.0,
+        "LeftForeArm": 1.0, "RightForeArm": 1.0,
+        "LeftHand": 2.0, "RightHand": 2.0,
+    }.items():
+        assert config["ik_match_table"][name]["t_weight"] == weight
+    for name in ("LeftHand", "RightHand"):
+        assert config["ik_match_table"][name]["r_weight"] == 0.5
 
 
 def test_dr02_model_forward_axis_matches_retargeter_world():
@@ -97,19 +164,29 @@ def test_dr02_generic_csv_exports_named_npz(tmp_path):
             assert float(data["fps"]) == 50
             assert data["joint_pos"].shape == (4, 29)
             assert data["joint_names"].tolist() == names
-            for key in ("joint_pos", "joint_vel", "body_pos_w", "body_quat_w", "body_lin_vel_w", "body_ang_vel_w"):
+            assert "body_quat_xyzw" in data and "body_quat_w" not in data
+            for key in ("joint_pos", "joint_vel", "body_pos_w", "body_quat_xyzw", "body_lin_vel_w", "body_ang_vel_w"):
                 assert np.isfinite(data[key]).all()
+            expected_beyondmimic_quat = data["body_quat_xyzw"][..., [3, 0, 1, 2]].copy()
+
+        beyondmimic_npz_path = tmp_path / "motion_beyondmimic.npz"
+        convert_csv_to_npz(csv_path, beyondmimic_npz_path, "dr02", 30, 50,
+                           out_beyondmimic=True)
+        with np.load(beyondmimic_npz_path) as data:
+            assert "body_quat_w" in data and "body_quat_xyzw" not in data
+            np.testing.assert_allclose(data["body_quat_w"], expected_beyondmimic_quat, atol=1e-6)
 
 
-@pytest.mark.parametrize("filename", ["walk1_subject1.bvh", "run1_subject2.bvh", "dance1_subject1.bvh"])
+@pytest.mark.parametrize("filename", ["walk1_subject1.bvh", "run1_subject2.bvh", "dance1_subject1.bvh", "dance2_subject1.bvh"])
 def test_dr02_lafan1_short_motion_retargets(filename):
     fixture = Path("/home/jvwei/datasets/lafan1") / filename
     if not fixture.exists():
         pytest.skip("local LAFAN1 motion is not installed")
     with wp.ScopedDevice("cpu"):
         skeleton, animation = load_lafan1_bvh(fixture)
+        start = 400 if filename == "dance2_subject1.bvh" else 100
         short = AnimationBuffer(skeleton, 12, animation.sample_rate,
-                                animation.local_transforms[100:112].copy())
+                                animation.local_transforms[start:start + 12].copy())
         pipeline = SomaRetargetingPipeline(skeleton, "lafan1", "dr02")
         pipeline.add_input_motions([short], [wp.transform_identity()], True)
         output = pipeline.execute()[0]
@@ -154,3 +231,74 @@ def test_dr02_stabilizer_reset_evaluates_supplied_coordinates():
         coordinates[0, 0] = 1.25
         stabilizer.reset_state(wp.array(coordinates, dtype=wp.float32))
         assert stabilizer.state.body_q.numpy()[stabilizer.pelvis_idx, 0] == pytest.approx(1.25)
+
+
+def test_dr02_lafan1_elbow_bend_tracks_walk():
+    fixture = Path("/home/jvwei/datasets/lafan1/walk1_subject1.bvh")
+    if not fixture.exists():
+        pytest.skip("local LAFAN1 motion is not installed")
+
+    def bend(shoulder, elbow, wrist):
+        upper, lower = elbow - shoulder, wrist - elbow
+        cosine = np.dot(upper, lower) / np.linalg.norm(upper) / np.linalg.norm(lower)
+        return np.degrees(np.arccos(np.clip(cosine, -1.0, 1.0)))
+
+    with wp.ScopedDevice("cpu"):
+        skeleton, animation = load_lafan1_bvh(fixture)
+        start, count = 100, 40
+        pipeline = SomaRetargetingPipeline(skeleton, "lafan1", "dr02")
+        short = AnimationBuffer(skeleton, count, animation.sample_rate,
+                                animation.local_transforms[start:start + count].copy())
+        pipeline.add_input_motions([short], [wp.transform_identity()], True)
+        frames = np.asarray(pipeline.execute()[0].data)
+        model = pipeline.ik_model
+        state = model.state()
+        bodies = {str(label).rsplit("/", 1)[-1]: i for i, label in enumerate(model.body_label)}
+        source, result = {side: [] for side in ("Left", "Right")}, {side: [] for side in ("Left", "Right")}
+        for i, q in enumerate(frames):
+            human = np.asarray(skeleton.compute_global_transforms(
+                animation.get_local_transforms(start + i), get_view_transform_for_source("lafan1", "Mujoco")))
+            newton.eval_fk(model, wp.array(q, dtype=wp.float32), wp.zeros(model.joint_dof_count), state)
+            robot = state.body_q.numpy()
+            for side in source:
+                source[side].append(bend(*[human[skeleton.joint_index(side + suffix), :3]
+                                          for suffix in ("Arm", "ForeArm", "Hand")]))
+                result[side].append(bend(*[robot[bodies[side.lower() + suffix], :3]
+                                          for suffix in ("_shoulder_y_link", "_elbow_link", "_wrist_z_link")]))
+        for side in source:
+            assert np.mean(np.abs(np.asarray(source[side]) - result[side])) < 10.0
+            assert np.corrcoef(source[side], result[side])[0, 1] > 0.85
+
+
+def test_lafan1_shoulder_lift_preserves_arm_segments(tmp_path):
+    from soma_retargeter.robotics.human_to_robot_scaler import HumanToRobotScaler
+    from soma_retargeter.io.utils import get_config_file
+
+    fixture = Path("/home/jvwei/datasets/lafan1/walk1_subject1.bvh")
+    if not fixture.exists():
+        pytest.skip("local LAFAN1 motion is not installed")
+    config = json.loads(get_config_file("dr02", "lafan1_to_dr02_scaler_config.json").read_text())
+    config.pop("human_joint_world_offsets", None)
+    baseline_file = tmp_path / "baseline.json"
+    baseline_file.write_text(json.dumps(config))
+    arm_names = [side + joint for side in ("Left", "Right") for joint in ("Arm", "ForeArm", "Hand")]
+    config["human_joint_world_offsets"] = {name: [0.0, 0.0, 0.03] for name in arm_names}
+    lifted_file = tmp_path / "lifted.json"
+    lifted_file.write_text(json.dumps(config))
+    with wp.ScopedDevice("cpu"):
+        skeleton, animation = load_lafan1_bvh(fixture)
+        short = AnimationBuffer(skeleton, 3, animation.sample_rate, animation.local_transforms[[0, 100, 200]].copy())
+        baseline = HumanToRobotScaler(skeleton, baseline_file)
+        lifted = HumanToRobotScaler(skeleton, lifted_file)
+        transform = get_view_transform_for_source("lafan1", "Mujoco")
+        before = baseline.compute_effectors_from_buffer(short, True, transform)
+        after = lifted.compute_effectors_from_buffer(short, True, transform)
+        instance = SkeletonInstance(skeleton, [0, 0, 0], transform)
+        instance.set_local_transforms(animation.get_local_transforms(100))
+        np.testing.assert_allclose(lifted.compute_effectors_from_skeleton(instance, True), after[1], atol=1e-6)
+        np.testing.assert_allclose(before[:, :, 3:], after[:, :, 3:], atol=1e-6)
+        for name in baseline.effector_names():
+            index = baseline.effector_names().index(name)
+            shift = [0.0, 0.0, 0.03] if name in arm_names else [0.0, 0.0, 0.0]
+            np.testing.assert_allclose(after[:, index, :3] - before[:, index, :3],
+                                       np.tile(shift, (3, 1)), atol=1e-6)

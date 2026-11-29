@@ -69,7 +69,7 @@ def test_lafan1_chocolate_short_clip_retargets_and_exports(filename, tmp_path):
         assert float(exported["fps"]) == 50.0
         assert exported["joint_pos"].shape == (expected_frames, 23)
         for field in (
-            "joint_pos", "joint_vel", "body_pos_w", "body_quat_w",
+            "joint_pos", "joint_vel", "body_pos_w", "body_quat_xyzw",
             "body_lin_vel_w", "body_ang_vel_w",
         ):
             assert np.isfinite(exported[field]).all()
