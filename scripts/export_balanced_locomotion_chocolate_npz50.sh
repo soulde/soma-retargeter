@@ -83,7 +83,7 @@ for source_path in "${source_files[@]}"; do
     input_fps=$(awk -v dt="$frame_time" 'BEGIN {if (dt <= 0) exit 1; printf "%.10g", 1.0/dt}')
     cd "$project_root"
     python app/csv_to_npz.py "$csv_path" "$npz_path" \
-        --robot chocolate --input-fps "$input_fps" --output-fps 50
+        --robot chocolate --input-fps "$input_fps" --output-fps 50 --out-beyondmimic
 done
 
 python "$project_root/scripts/report_locomotion_npz_quality.py" \

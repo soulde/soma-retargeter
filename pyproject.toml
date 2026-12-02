@@ -23,16 +23,28 @@ dependencies = [
     "defusedxml>=0.7.1",
 ]
 
+[project.optional-dependencies]
+closed-chain = ["mujoco~=3.8.0"]
+sim = [
+    "mujoco-warp>=3.8.0.3,~=3.8.0",
+    "mujoco~=3.8.0",
+]
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["soma_retargeter*"]
 exclude = ["app*", "assets*"]
 
 [tool.setuptools.package-data]
-soma_retargeter = ["assets/**/*.json", "assets/**/*.bvh", "assets/**/*.usd", "assets/robotics/**/*", "configs/smplx/*.json"]
+soma_retargeter = ["assets/**/*.json", "assets/**/*.bvh", "assets/**/*.usd", "assets/robotics/**/*", "configs/smplx/*.json", "configs/dr02/**/*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "soma_retargeter.__version__" }
 
 [tool.uv]
 managed = true
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]

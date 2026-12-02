@@ -9,6 +9,7 @@ import soma_retargeter.utils.newton_utils as newton_utils
 import soma_retargeter.animation.ik as ik_utils
 import soma_retargeter.io.utils as utils
 import soma_retargeter.pipelines.utils as pipeline_utils
+from soma_retargeter.pipelines.mjcf_frames import load_mjcf_site_frames, resolve_target_link
 
 _LIMB_DATA_IDX_EFFECTOR_INDICES = 0
 _LIMB_DATA_IDX_HINT_REF         = 1
@@ -59,7 +60,7 @@ def _root_correction_kernel(
 
 
 class LimbStabilizer:
-    def __init__(self, robot_type: str, active_human_ik_target_names: list[str], active_human_ik_mapped_indices: list[int], config: str | dict):
+    def __init__(self, robot_type: str, active_human_ik_target_names: list[str], active_human_ik_mapped_indices: list[int], config: str | dict, site_frames=None):
         assert len(active_human_ik_target_names) > 0, "[ERROR]: At least one human IK target must be enabled."
         assert len(active_human_ik_target_names) == len(active_human_ik_mapped_indices), "[ERROR]: active_human_ik_target_names and active_human_ik_mapped_indices must have the same length."
 
@@ -70,7 +71,19 @@ class LimbStabilizer:
         self.ik_model = self._build_model(1)
 
         body_names = [newton_utils.get_name_from_label(label) for label in self.robot_builder.body_label]
-        self.effector_mapped_indices = [body_names.index(body_name) for (body_name, _) in self.effectors.items()]
+        if site_frames is None:
+            asset_info = pipeline_utils.get_target_asset_path(robot_type)
+            site_frames = load_mjcf_site_frames(asset_info["xml_path"]) if "xml_path" in asset_info else {}
+        resolved_effectors = [
+            resolve_target_link(name, body_names, site_frames)
+            for name in self.effectors
+        ]
+        self.effector_local_frames = resolved_effectors
+        self.effector_mapped_indices = [entry[0] for entry in resolved_effectors]
+        self.effector_local_transforms = wp.array(
+            [wp.transform(wp.vec3(*entry[1]), wp.quat(*entry[2])) for entry in resolved_effectors],
+            dtype=wp.transform,
+        )
         self.effector_body_indices = wp.array(self.effector_mapped_indices, dtype=wp.int32)
         self.effector_weights = [wp.vec2(*tr_weights) for (_, tr_weights) in self.effectors.items()]
         effector_parent_indices = [self.robot_builder.joint_parent[idx] for idx in self.effector_mapped_indices]
@@ -115,7 +128,7 @@ class LimbStabilizer:
 
             wp.copy(self.joint_q, joint_q)
 
-        newton.eval_fk(self.model, self.model.joint_q, self.model.joint_qd, self.state)
+        newton.eval_fk(self.model, self.joint_q.flatten(), self.model.joint_qd, self.state)
 
     def current_state(self):
         return self.joint_q
@@ -168,13 +181,15 @@ class LimbStabilizer:
             in_body_q                : wp.array2d(dtype=wp.transform),
             in_num_effectors         : wp.int32,
             in_effector_body_indices : wp.array1d(dtype=wp.int32),
+            in_effector_local_transforms: wp.array1d(dtype=wp.transform),
             out_result               : wp.array2d(dtype=wp.transform)
         ):
             env = wp.tid()
             body_q = in_body_q[env]
 
             for i in range(in_num_effectors):
-                out_result[env, i] = body_q[in_effector_body_indices[i]]
+                out_result[env, i] = wp.transform_multiply(
+                    body_q[in_effector_body_indices[i]], in_effector_local_transforms[i])
 
         @wp.kernel
         def solve_two_bone_ik_batched_kernel(
@@ -187,6 +202,7 @@ class LimbStabilizer:
             in_chain_hint_offsets    : wp.array1d(dtype=wp.vec3),
             in_ik_targets_indices    : wp.array(dtype=wp.int32),
             in_ik_targets            : wp.array2d(dtype=wp.transform),
+            in_effector_local_transforms: wp.array1d(dtype=wp.transform),
             out_result               : wp.array2d(dtype=wp.transform)
         ):
             env = wp.tid()
@@ -216,7 +232,8 @@ class LimbStabilizer:
 
                 out_result[env, chain_effector_indices[0]] = result.root
                 out_result[env, chain_effector_indices[1]] = result.mid
-                out_result[env, chain_effector_indices[2]] = result.tip
+                out_result[env, chain_effector_indices[2]] = wp.transform_multiply(
+                    result.tip, in_effector_local_transforms[chain_effector_indices[2]])
 
         body_q_2d = self.state.body_q.reshape(shape=[self.num_envs, self.num_body_count])
         wp.launch(
@@ -225,7 +242,8 @@ class LimbStabilizer:
             inputs=[
                 body_q_2d,
                 self.num_effectors,
-                self.effector_body_indices],
+                self.effector_body_indices,
+                self.effector_local_transforms],
                 outputs=[self.out_effectors])
 
         wp.launch(
@@ -240,7 +258,8 @@ class LimbStabilizer:
                 self.two_bone_ik_hint_references,
                 self.two_bone_ik_hint_offsets,
                 self.ik_limb_target_indices,
-                targets_wp],
+                targets_wp,
+                self.effector_local_transforms],
                 outputs=[self.out_effectors])
 
         out_results_np = self.out_effectors.numpy()
@@ -302,7 +321,7 @@ class LimbStabilizer:
             self.position_objectives.append(
                 newton.ik.IKObjectivePosition(
                     link_index=body_idx,
-                    link_offset=wp.vec3(0.0, 0.0, 0.0),
+                    link_offset=wp.vec3(*self.effector_local_frames[i][1]),
                     target_positions=pos_effector_arrays[i],
                     weight=t_weight
                     )
@@ -310,7 +329,7 @@ class LimbStabilizer:
             self.rotation_objectives.append(
                 newton.ik.IKObjectiveRotation(
                     link_index=body_idx,
-                    link_offset_rotation=wp.quat_identity(),
+                    link_offset_rotation=wp.quat(*self.effector_local_frames[i][2]),
                     target_rotations=rot_effector_arrays[i],
                     weight=r_weight
                     )

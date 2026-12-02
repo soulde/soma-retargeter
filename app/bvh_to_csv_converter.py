@@ -20,6 +20,7 @@ from soma_retargeter.renderers.skeleton_renderer import SkeletonRenderer
 from soma_retargeter.renderers.mesh_renderer import SkeletalMeshRenderer
 from soma_retargeter.renderers.coordinate_renderer import CoordinateRenderer
 from soma_retargeter.animation.skeleton import SkeletonInstance
+from soma_retargeter.animation.animation_buffer import create_animation_buffer_for_skeleton
 from soma_retargeter.robotics.human_to_robot_scaler import HumanToRobotScaler
 from soma_retargeter.utils import pose_utils
 from soma_retargeter.utils.space_conversion_utils import SpaceConverter, get_facing_direction_type_from_str
@@ -59,7 +60,7 @@ class Viewer:
         self.playback_total_time = 0.0
 
         retarget_target = config['retarget_target']
-        self.retarget_source_options = ['soma', 'smplx', 'lafan1']
+        self.retarget_source_options = ['soma', 'smplx', 'lafan1', 'g1php']
         configured_source = config.get('retarget_source', 'soma')
         if configured_source not in self.retarget_source_options:
             configured_source = 'soma'
@@ -208,8 +209,22 @@ class Viewer:
 
     def load_csv_file(self, path):
         target = self.retarget_target_options[self.retarget_target_idx]
-        config = csv_utils.get_csv_config_for_target(target)
-        self.robot_csv_animation_buffers[0] = csv_utils.load_csv(path, csv_config=config)
+        profile = csv_utils.get_csv_profile_for_target(target)
+        buffer = csv_utils.load_csv(path, csv_profile=profile)
+        if profile is not None:
+            from soma_retargeter.robotics.robot_registry import registry
+
+            if "soma" in registry.get(target).retarget_configs:
+                config = pipeline_utils.get_retargeter_config("soma", target).get("closed_chain_ik")
+                if config:
+                    from soma_retargeter.pipelines.closed_chain_ik import expand_motor_csv
+
+                    buffer = expand_motor_csv(
+                        buffer, profile["joint_orders"]["retargeting_csv"],
+                        pipeline_utils.get_target_asset_path(target)["xml_path"],
+                        config, self.model, self.robot_num_joint_q,
+                    )
+        self.robot_csv_animation_buffers[0] = buffer
         self.compute_playback_total_time()
 
     def load_bvh_file(self, path):
@@ -544,7 +559,7 @@ class Viewer:
                     target = self.retarget_target_options[self.retarget_target_idx]
                     csv_utils.save_csv(
                         save_path, self.actuated_joint_names, self.robot_csv_animation_buffers[0],
-                        csv_config=csv_utils.get_csv_config_for_target(target))
+                        csv_profile=csv_utils.get_csv_profile_for_target(target))
 
             if self.robot_csv_animation_buffers[0] is None:
                 ui.end_disabled()
@@ -641,9 +656,11 @@ class Viewer:
             export_path.mkdir(parents=True, exist_ok=True)
 
         batch_size = self.config['batch_size']
-        bvh_files = list(import_path.rglob("*.bvh"))
+        retarget_source = self.config['retarget_source']
+        source_descriptor = pipeline_utils.motion_source_descriptor(retarget_source)
+        bvh_files = list(import_path.rglob(f"*{source_descriptor.extension}"))
         if (len(bvh_files) == 0):
-            print(f"[ERROR]: Import folder {str(import_path)}, does not contain any BVH files.")
+            print(f"[ERROR]: Import folder {str(import_path)}, does not contain any {source_descriptor.extension} files.")
             exit(-1)
 
         # Sort files based on size (largest first)
@@ -651,10 +668,10 @@ class Viewer:
         batches = [bvh_files[i:i + batch_size] for i in range(0, len(bvh_files), batch_size)]
 
         # All skeletons should be the same, load one as our reference
-        bvh_importer = bvh_utils.BVHImporter()
-        bvh_skeleton, _ = bvh_importer.create_skeleton(batches[0][0])
+        bvh_skeleton, _ = source_descriptor.load(batches[0][0])
 
-        bvh_tx_converter = self.converter.transform(wp.transform_identity())
+        bvh_tx_converter = (wp.transform_identity() if source_descriptor.root_transform_is_identity
+                            else self.converter.transform(wp.transform_identity()))
         expected_num_joints = bvh_skeleton.num_joints
 
         retarget_source = self.config['retarget_source']
@@ -684,7 +701,11 @@ class Viewer:
             print(f"[INFO]: Loading {len(batch)} animations...")
             animations = []
             for file_path in batch:
-                _, animation = bvh_utils.load_bvh(file_path, bvh_skeleton)
+                if retarget_source == "smplx":
+                    _, animation = source_descriptor.load(file_path)
+                    _, animation = bvh_skeleton, create_animation_buffer_for_skeleton(animation, bvh_skeleton)
+                else:
+                    _, animation = source_descriptor.load(file_path, bvh_skeleton)
                 # All animations should be on the same skeleton
                 assert expected_num_joints == animation.skeleton.num_joints, (
                     f"[ERROR]: Unexpected number of joints in input motion. Expected {expected_num_joints}, "
@@ -704,7 +725,10 @@ class Viewer:
                     csv_buffer = csv_buffers[i]
                     dst_path = export_path / pathlib.Path(batch[i]).relative_to(import_path).with_suffix(".csv")
                     dst_path.parent.mkdir(parents=True, exist_ok=True)
-                    csv_utils.save_csv(dst_path, actuated_joint_names, csv_buffer)
+                    csv_utils.save_csv(
+                        dst_path, actuated_joint_names, csv_buffer,
+                        csv_profile=csv_utils.get_csv_profile_for_target(self.config["retarget_target"]),
+                    )
 
             nb_retargeted_motions += len(batch)
 

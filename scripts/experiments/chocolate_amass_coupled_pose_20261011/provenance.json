@@ -1,0 +1,33 @@
+{
+  "seed": 41,
+  "device": "cpu",
+  "env": "/home/jvwei/soma-retargeter/.venv",
+  "source": "/home/jvwei/datasets/KIT/200/RadSchlagen02_stageii.npz",
+  "jobs": [
+    408,
+    409,
+    410,
+    411,
+    412,
+    413,
+    414,
+    415,
+    416,
+    417,
+    418,
+    419,
+    420,
+    421,
+    422,
+    423
+  ],
+  "repo_head": "8f6beba9b1769acceb4b3a1f21d63cb391ae6f3f",
+  "files_sha256": {
+    "/home/jvwei/chocolate_training/source/chocolate_asset/description/mjcf/Chocolate.xml": "37bb2c3bba073a00dd9c3e0c02630f7be82c780bc7e5ea6ab615d757b70c92b7",
+    "/home/jvwei/chocolate_training/source/chocolate_asset/chocolate_asset/retargeting/smplx.json": "edcb25e36d2460d624dc636224222f7e0ae2fb35d1ee98949effa3611cffc247",
+    "/home/jvwei/chocolate_training/source/chocolate_asset/chocolate_asset/retargeting/smplx_scaler.json": "f5901998e64e00d021e47285010b8ddeb1afaeb739ec3bd76997836e6c7cc7b1"
+  },
+  "method": "Whole body pose fit at 30Hz, existing torso geometry v2; shoulders/elbows/wrists/torso/pelvis/knees/ankles coupled. Source position, elbow-plane and bend residuals, joint bounds, pose prior, first and second differences. Export and audit at 120 and 50Hz. Root delta <=10cm/component and .6rad/component. No active profile change.",
+  "final_candidate": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_234235_torso_geometry/path_search_20261011_001017/pose_peak_generalization",
+  "peak_penalty": "Each wrist residual multiplied by sqrt(1+||wrist error||^2/(.07m)^2); other constraints unchanged."
+}

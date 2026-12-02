@@ -1,0 +1,42 @@
+{
+  "dance2_subject1": {
+    "path": "/home/jvwei/datasets/lafan1_retargeted/chocolate_tuning/20261010_221348_shoulder_continuity_full/dance2_subject1/amp_npz50/dance2_subject1.npz",
+    "sha256": "3036fd7399a70baec7ab3e5a2835c0691b45d3364983ea9fffc860c7c105a559",
+    "fps": 50,
+    "frames": 11284,
+    "joints": 23,
+    "bodies": 28,
+    "finite": true,
+    "body_quaternion_norm_error": 4.76837158203125e-07
+  },
+  "dance2_subject2": {
+    "path": "/home/jvwei/datasets/lafan1_retargeted/chocolate_tuning/20261010_221348_shoulder_continuity_full/dance2_subject2/amp_npz50/dance2_subject2.npz",
+    "sha256": "82bd5440f0b38f1a1ee512b85004a21d8c9e11ace603be89283e322f5c4eb85e",
+    "fps": 50,
+    "frames": 11284,
+    "joints": 23,
+    "bodies": 28,
+    "finite": true,
+    "body_quaternion_norm_error": 4.76837158203125e-07
+  },
+  "run2_subject4": {
+    "path": "/home/jvwei/datasets/lafan1_retargeted/chocolate_tuning/20261010_221348_shoulder_continuity_full/heldout_full/run2_subject4/amp_npz50/run2_subject4.npz",
+    "sha256": "66138d65ec3f11826316afb83c4f7aeeeca77858d0bab68245d551acc455fa83",
+    "fps": 50,
+    "frames": 12241,
+    "joints": 23,
+    "bodies": 28,
+    "finite": true,
+    "body_quaternion_norm_error": 4.76837158203125e-07
+  },
+  "aiming2_subject5": {
+    "path": "/home/jvwei/datasets/lafan1_retargeted/chocolate_tuning/20261010_221348_shoulder_continuity_full/heldout_full/aiming2_subject5/amp_npz50/aiming2_subject5.npz",
+    "sha256": "abdfdf2ce25422d7c5a5646491d94abecfd9a81c3ccbdeff28c610cbb2df5cc2",
+    "fps": 50,
+    "frames": 15286,
+    "joints": 23,
+    "bodies": 28,
+    "finite": true,
+    "body_quaternion_norm_error": 4.76837158203125e-07
+  }
+}

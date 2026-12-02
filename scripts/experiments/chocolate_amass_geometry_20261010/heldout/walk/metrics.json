@@ -1,0 +1,26 @@
+{
+  "walking_forward_4steps_right_stageii_0_temporal16.0": {
+    "elbow_mean_cm": 0.9660793906428163,
+    "elbow_max_cm": 1.8147932366858293,
+    "wrist_mean_cm": 0.8125178114712985,
+    "step_max_deg": 2.619499444961548,
+    "steps_over_60": 0,
+    "elbow_at_13389_cm": null,
+    "solver": [
+      {
+        "status": 2,
+        "nfev": 7,
+        "optimality": 0.03378787247279372,
+        "plane_reversals": 0,
+        "straight_elbow_rad": 1.3183386606054772
+      },
+      {
+        "status": 2,
+        "nfev": 7,
+        "optimality": 0.026060236841025892,
+        "plane_reversals": 0,
+        "straight_elbow_rad": 1.3183386606054772
+      }
+    ]
+  }
+}

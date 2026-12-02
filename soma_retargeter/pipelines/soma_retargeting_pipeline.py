@@ -27,7 +27,18 @@ from soma_retargeter.animation.contact_detection import (
 from soma_retargeter.robotics.human_to_robot_scaler import HumanToRobotScaler
 from soma_retargeter.robotics.csv_animation_buffer import CSVAnimationBuffer
 from soma_retargeter.pipelines.limb_stabilizer import LimbStabilizer
+from soma_retargeter.pipelines.mjcf_frames import (
+    load_mjcf_site_frames,
+    resolve_target_link,
+    transform_local_point,
+)
 from soma_retargeter.pipelines.joint_limit_clamper import JointLimitClamper
+from soma_retargeter.pipelines.robot_feasibility import (
+    ClosedChainProjector,
+    evaluate_robot_feasibility,
+    load_closed_chain_model,
+)
+from soma_retargeter.pipelines.trajectory_ik import TrajectoryIKOptimizer
 from soma_retargeter.animation.contact_phase import (
     load_authored_foot_landmark_model,
     build_heuristic_foot_landmark_model,
@@ -43,6 +54,7 @@ from soma_retargeter.pipelines.plant_correction_blender import (
     DEFAULT_FOOT_CHANNEL_MAP,
 )
 from tqdm import trange
+
 
 _DEFAULT_IK_SOLVER_ITERATIONS = 24
 _DEFAULT_JOINT_LIMIT_OBJECTIVE_WEIGHT = 10.0
@@ -97,17 +109,29 @@ class SomaRetargetingPipeline:
                 "'ik_match_table'. Please review it in the Robot Configurator."
             )
 
+        self.initialize_root_from_targets = retargeter_config.get('initialize_root_from_targets', False)
         self.ik_iterations = retargeter_config.get('ik_iterations', _DEFAULT_IK_SOLVER_ITERATIONS)
         self.joint_limit_weight = retargeter_config.get('joint_limit_weight', _DEFAULT_JOINT_LIMIT_OBJECTIVE_WEIGHT)
         self.smooth_joint_filter_weight = retargeter_config.get('smooth_joint_filter_weight', _DEFAULT_SMOOTH_JOINT_FILTER_OBJECTIVE_WEIGHT)
         self.post_processing_enabled = retargeter_config.get('enable_post_processing', True)
+        self.closed_chain_ik_config = retargeter_config.get('closed_chain_ik')
+        if self.closed_chain_ik_config and self.post_processing_enabled:
+            raise ValueError("Projected closed-chain IK requires enable_post_processing=false; "
+                             "the unconstrained limb pass would invalidate closure")
         self.self_penetration_weight = retargeter_config.get('self_penetration_weight', _DEFAULT_SELF_PENETRATION_OBJECTIVE_WEIGHT)
         self.self_penetration_sub_step_count = retargeter_config.get('self_penetration_sub_step_count', _DEFAULT_SELF_PENETRATION_SUB_STEP_COUNT)
+        self.actuator_coordinate_limits = retargeter_config.get('actuator_coordinate_limits', {})
+        self.feasibility_metrics = []
         self.smooth_joint_filter_coord_masks = None
         self.smooth_joint_limit_offsets = [None, None]
         self.joint_limit_clamper = None
 
         self.robot_builder = pipeline_utils.create_robot_builder(robot_type)
+        target_asset = pipeline_utils.get_target_asset_path(robot_type)
+        self.mjcf_site_frames = (
+            load_mjcf_site_frames(target_asset["xml_path"])
+            if "xml_path" in target_asset else {}
+        )
         self.human_robot_scaler = HumanToRobotScaler(
             skeleton, os.path.join(self.robot_asset_root, retargeter_config['human_robot_scaler_config']))
 
@@ -115,6 +139,24 @@ class SomaRetargetingPipeline:
         self.num_dofs = self.robot_builder.joint_dof_count
         # this is with assuming we don't have more than 1000000 environments
         self.ik_model = self._build_model(1)
+        self.closed_chain_model = load_closed_chain_model(
+            self.ik_model, robot_type, self.robot_asset_root, retargeter_config
+        )
+        self.closed_chain_projector = (
+            ClosedChainProjector(
+                self.ik_model,
+                self.closed_chain_model,
+                coordinate_weight=retargeter_config.get('closed_chain_coordinate_weight', 1.0),
+                joint_limit_weight=retargeter_config.get('closed_chain_nullspace_weight', 0.1),
+                iterations=retargeter_config.get('closed_chain_projection_iterations', 48),
+                actuator_coordinate_limits=self.actuator_coordinate_limits,
+                ftol=retargeter_config.get('closed_chain_projection_ftol', 1e-7),
+            )
+            if self.closed_chain_model is not None else None
+        )
+        self.trajectory_sweeps = retargeter_config.get('trajectory_ik_sweeps', 2)
+        self.trajectory_velocity_weight = retargeter_config.get('trajectory_velocity_weight', 0.05)
+        self.trajectory_acceleration_weight = retargeter_config.get('trajectory_acceleration_weight', 0.0001)
 
         (
             self.mapped_joints,
@@ -137,6 +179,7 @@ class SomaRetargetingPipeline:
         self.limb_target_ik_names = {
             pipeline_utils.SourceType.SOMA: ["LeftFoot", "RightFoot", "LeftHand", "RightHand"],
             pipeline_utils.SourceType.LAFAN1: ["LeftFoot", "RightFoot", "LeftHand", "RightHand"],
+            pipeline_utils.SourceType.G1PHP: ["LeftFoot", "RightFoot", "LeftHand", "RightHand"],
             pipeline_utils.SourceType.SMPLX: ["left_ankle", "right_ankle", "left_wrist", "right_wrist"],
         }[self.source_type]
         self.limb_effector_indices = [
@@ -172,7 +215,8 @@ class SomaRetargetingPipeline:
                     "enable_post_processing is set but post_processing config is missing "
                     "or does not contain a 'limb_stabilizer' section")
             self.limb_stabilizer = LimbStabilizer(
-                self.target_type, self.limb_target_ik_names, self.limb_effector_indices, self.post_processing_config["limb_stabilizer"])
+                self.target_type, self.limb_target_ik_names, self.limb_effector_indices,
+                self.post_processing_config["limb_stabilizer"], site_frames=self.mjcf_site_frames)
 
         self.auto_detect_contacts: bool = retargeter_config.get(
             'auto_detect_contacts',
@@ -401,6 +445,38 @@ class SomaRetargetingPipeline:
         if self._needs_contact_processing() and self.auto_detect_contacts:
             self.detect_contacts(buffers, offsets, build_blenders=False)
 
+    def _initialize_root_joint_q(self, joint_q):
+        """Align each floating root to its first mapped body target, preserving joints."""
+        if not self.initialize_root_from_targets:
+            return
+        model = self.ik_model
+        joint_types = model.joint_type.numpy()
+        joint_parents = model.joint_parent.numpy()
+        roots = [i for i, kind in enumerate(joint_types)
+                 if kind == newton.JointType.FREE and joint_parents[i] == -1]
+        if len(roots) != 1:
+            raise ValueError("Root initialization requires exactly one floating root")
+        root = roots[0]
+        body = model.joint_child.numpy()[root]
+        positions = [i for i, data in enumerate(self.mapped_body_link_pos_data) if data[0] == body]
+        rotations = [i for i, data in enumerate(self.mapped_body_link_rot_data) if data[0] == body]
+        if not positions or not rotations:
+            raise ValueError("Floating root body needs both position and rotation targets")
+        values = joint_q.numpy().copy()
+        parent = wp.transform(*model.joint_X_p.numpy()[root])
+        child = wp.transform(*model.joint_X_c.numpy()[root])
+        start = model.joint_q_start.numpy()[root]
+        for env, targets in enumerate(self.input_targets):
+            pose = np.concatenate((targets[0, positions[0], :3], targets[0, rotations[0], 3:]))
+            norm = np.linalg.norm(pose[3:])
+            if not np.all(np.isfinite(pose)) or norm < 1e-8:
+                raise ValueError("Invalid floating root target pose")
+            pose[3:] /= norm
+            transform = wp.transform_multiply(wp.transform_inverse(parent),
+                wp.transform_multiply(wp.transform(*pose), child))
+            values[env, start:start + 7] = np.asarray(transform)
+        joint_q.assign(values)
+
     def execute(self):
         """Run the full IK retargeting pipeline and return one output buffer per environment.
 
@@ -427,6 +503,7 @@ class SomaRetargetingPipeline:
         print(f"[INFO]\t  Post-Processing Enabled: {self.post_processing_enabled}")
         print(f"[INFO]\t  Contact Processing Enabled: {self.contact_processing_enabled}")
         print(f"[INFO]\t  Initialization Pose: {self.initialization_pose is not None}")
+        print(f"[INFO]\t  Initialize Root From Targets: {self.initialize_root_from_targets}")
         print(f"[INFO]\t  Initialization Frame Count: {self.num_initialization_frames}")
         print(f"[INFO]\t  Constraint Stabilization Frame Count: {self.num_stabilization_frames}")
         print(f"[INFO]\t  IK Solver Iterations: {self.ik_iterations}")
@@ -455,15 +532,26 @@ class SomaRetargetingPipeline:
             extra_objectives.append(joint_limit_objective)
         if self.smooth_joint_filter_weight > 0.0:
             extra_objectives.append(smooth_joint_filter_objective)
-
         num_frames_to_remove = self.num_initialization_frames + self.num_stabilization_frames
 
-        base_ik_solver = BaseIKSolver(
-            self.ik_model, num_envs, model,
-            position_objectives=position_objectives,
-            rotation_objectives=rotation_objectives,
-            extra_objectives=extra_objectives,
-            reference_joint_q=self.human_robot_scaler.reference_joint_q)
+        if self.closed_chain_ik_config:
+            from soma_retargeter.pipelines.closed_chain_ik import ProjectedIKSolver
+            base_ik_solver = ProjectedIKSolver(
+                self.ik_model, num_envs, model,
+                position_objectives, rotation_objectives,
+                self.human_robot_scaler.reference_joint_q,
+                pipeline_utils.get_target_asset_path(self.target_type)["xml_path"],
+                self.closed_chain_ik_config)
+            print("[INFO] Closed-chain projected IK: analytic MuJoCo Jacobians on CPU, no dynamics")
+        else:
+            base_ik_solver = BaseIKSolver(
+                self.ik_model, num_envs, model,
+                position_objectives=position_objectives,
+                rotation_objectives=rotation_objectives,
+                extra_objectives=extra_objectives,
+                reference_joint_q=self.human_robot_scaler.reference_joint_q)
+
+        self._initialize_root_joint_q(base_ik_solver.joint_q)
 
         # shared joint_q written by every pass; all later passes hold a reference to this buffer
         joint_q = wp.clone(base_ik_solver.joint_q)
@@ -518,12 +606,91 @@ class SomaRetargetingPipeline:
                     if frame > (len(self.input_targets[env])-1):
                         continue
                     wp.copy(joint_q_frames_wp[env][frame - num_frames_to_remove], joint_q[env])
-        #clamp
+        # Keep the existing clamp as a safety guard, then recompute metrics on
+        # both sides because projection can change a closed-chain pose.
+        self.feasibility_metrics = []
         for env in range(num_envs):
-            self.joint_limit_clamper.apply(joint_q_frames_wp[env])
+            raw_joint_q = joint_q_frames_wp[env].numpy().copy()
+            pre_clamp = evaluate_robot_feasibility(self.ik_model, raw_joint_q)
+            if not self.closed_chain_ik_config:
+                self.joint_limit_clamper.apply(joint_q_frames_wp[env])
+            final_joint_q = joint_q_frames_wp[env].numpy().copy()
+            post_clamp = evaluate_robot_feasibility(self.ik_model, final_joint_q)
+            report = {
+                "pre_clamp": pre_clamp,
+                "post_clamp": post_clamp,
+                "clamped_frames": np.any(raw_joint_q != final_joint_q, axis=1),
+                "requires_resolve": np.any(raw_joint_q != final_joint_q, axis=1),
+                "loop_labels": post_clamp["loop_labels"],
+            }
+            if self.closed_chain_projector is not None:
+                if len(final_joint_q):
+                    sample_rate = float(self.input_sample_rates[env])
+                    if sample_rate <= 0.0:
+                        raise ValueError(f"Invalid sample rate for environment {env}: {sample_rate}")
+                    sample_times = np.arange(len(final_joint_q), dtype=np.float64) / sample_rate
+                    trajectory = TrajectoryIKOptimizer(
+                        self.closed_chain_projector,
+                        sweeps=self.trajectory_sweeps,
+                        velocity_weight=self.trajectory_velocity_weight,
+                        acceleration_weight=self.trajectory_acceleration_weight,
+                    ).solve(None, None, final_joint_q, sample_times)
+                    projected_source_frames = trajectory.joint_q
+                    closed_q_frames = trajectory.closed_joint_q
+                    projection_metrics = trajectory.frame_metrics
+                else:
+                    projected_source_frames = final_joint_q
+                    closed_q_frames = np.empty(
+                        (0, self.closed_chain_model.joint_coord_count), dtype=np.float32
+                    )
+                    projection_metrics = []
+                wp.copy(
+                    joint_q_frames_wp[env],
+                    wp.array(projected_source_frames, dtype=wp.float32,
+                             device=joint_q_frames_wp[env].device),
+                )
+                report["closed_chain"] = {
+                    "joint_q": closed_q_frames,
+                    "loop_closure_error": np.concatenate(
+                        [item["loop_closure_error"] for item in projection_metrics]
+                    ),
+                    "joint_limit_violation": np.concatenate(
+                        [item["joint_limit_violation"] for item in projection_metrics]
+                    ),
+                    "actuator_range_violation": np.concatenate(
+                        [item["actuator_range_violation"] for item in projection_metrics]
+                    ),
+                    "projection_success": np.concatenate(
+                        [item["projection_success"] for item in projection_metrics]
+                    ),
+                    "solver_success": np.concatenate(
+                        [item["solver_success"] for item in projection_metrics]
+                    ),
+                    "projection_status": np.concatenate(
+                        [item["projection_status"] for item in projection_metrics]
+                    ),
+                    "projection_iterations": np.concatenate(
+                        [item["projection_iterations"] for item in projection_metrics]
+                    ),
+                    "projection_message": [item["projection_message"] for item in projection_metrics],
+                    "loop_labels": projection_metrics[0]["loop_labels"] if projection_metrics else (),
+                    "temporal": trajectory.temporal_metrics if len(final_joint_q) else {},
+                    "trajectory_sweeps": trajectory.sweep_count if len(final_joint_q) else 0,
+                }
+            self.feasibility_metrics.append(report)
 
-        return [CSVAnimationBuffer.create_from_raw_data(joint_q_frames_wp[i].numpy(), self.input_sample_rates[i])
-            for i in range(num_envs)]
+        buffers = [CSVAnimationBuffer.create_from_raw_data(joint_q_frames_wp[i].numpy(), self.input_sample_rates[i])
+                   for i in range(num_envs)]
+        if self.closed_chain_ik_config:
+            starts = self.ik_model.joint_q_start.numpy()
+            coordinates = {
+                label.rsplit("/", 1)[-1]: int(starts[i])
+                for i, label in enumerate(self.ik_model.joint_label)
+                if starts[i + 1] - starts[i] == 1
+            }
+            for buffer in buffers:
+                buffer.joint_coordinate_indices = coordinates
+        return buffers
 
     def _build_model(self, num_envs: int):
         """Build a Newton model containing ``num_envs`` robot copies for batched simulation.
@@ -558,8 +725,12 @@ class SomaRetargetingPipeline:
         for joint, mapping_data in retargeter_config["ik_match_table"].items():
             mapped_joints.append(joint)
             mapped_joint_indices.append(skeleton.joint_index(joint))
-            mapped_body_link_pos_data.append((body_names.index(mapping_data['t_body']), mapping_data['t_weight']))
-            mapped_body_link_rot_data.append((body_names.index(mapping_data['r_body']), mapping_data['r_weight']))
+            pos_link, pos_offset, _ = resolve_target_link(
+                mapping_data['t_body'], body_names, self.mjcf_site_frames)
+            rot_link, _, rot_offset = resolve_target_link(
+                mapping_data['r_body'], body_names, self.mjcf_site_frames)
+            mapped_body_link_pos_data.append((pos_link, mapping_data['t_weight'], pos_offset))
+            mapped_body_link_rot_data.append((rot_link, mapping_data['r_weight'], rot_offset))
 
         return (
             mapped_joints,
@@ -577,10 +748,14 @@ class SomaRetargetingPipeline:
 
         for env in range(num_envs):
             base = env * self.num_body_count
-            for ee_idx, (link_idx, _) in enumerate(self.mapped_body_link_pos_data):
-                pos_targets[env, ee_idx] = body_q[base + link_idx][0:3]
-            for ee_idx, (link_idx, _) in enumerate(self.mapped_body_link_rot_data):
-                rot_targets[env, ee_idx] = wp.normalize(wp.quat(body_q[base + link_idx][3:7]))
+            for ee_idx, (link_idx, _, local_offset) in enumerate(self.mapped_body_link_pos_data):
+                pos_targets[env, ee_idx] = transform_local_point(
+                    body_q[base + link_idx], local_offset)
+            for ee_idx, (link_idx, _, local_rotation) in enumerate(self.mapped_body_link_rot_data):
+                body_rotation = wp.quat(body_q[base + link_idx][3:7])
+                site_rotation = wp.quat(*local_rotation)
+                rot_targets[env, ee_idx] = wp.normalize(
+                    wp.mul(body_rotation, site_rotation))
 
         return (
             [pos_targets[:, i] for i in range(num_pos)],

@@ -1,0 +1,16 @@
+{
+  "dance2_subject1__bend_plane50": {
+    "upper_direction_over90_frames": [],
+    "plane_reversals": 0,
+    "reversed_frames": [],
+    "upper_rotation_mean_deg": 14.77947844796674,
+    "upper_rotation_p95_deg": 29.10426661402548
+  },
+  "dance2_subject2__bend_plane50": {
+    "upper_direction_over90_frames": [],
+    "plane_reversals": 0,
+    "reversed_frames": [],
+    "upper_rotation_mean_deg": 16.061222983166434,
+    "upper_rotation_p95_deg": 32.0760927798561
+  }
+}

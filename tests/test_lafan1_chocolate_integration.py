@@ -1,4 +1,5 @@
 import os
+import json
 
 import numpy as np
 import pytest
@@ -58,10 +59,11 @@ def test_lafan1_chocolate_short_clip_retargets_and_exports(filename, tmp_path):
     csv_path = tmp_path / f"{filename[:-4]}.csv"
     npz_path = tmp_path / f"{filename[:-4]}.npz"
     csv_utils.save_csv(
-        csv_path, [], output, csv_config=csv_utils.get_csv_config_for_target("chocolate"))
+        csv_path, [], output, csv_profile=csv_utils.get_csv_profile_for_target("chocolate"))
     convert_csv_to_npz(
         csv_path, npz_path, "chocolate",
         input_fps=source.sample_rate, output_fps=50.0,
+        out_beyondmimic=True,
     )
 
     with np.load(npz_path) as exported:
@@ -73,3 +75,8 @@ def test_lafan1_chocolate_short_clip_retargets_and_exports(filename, tmp_path):
             "body_lin_vel_w", "body_ang_vel_w",
         ):
             assert np.isfinite(exported[field]).all()
+    sidecar = npz_path.with_suffix(".feasibility.json")
+    report = json.loads(sidecar.read_text())
+    assert report["frame_count"] == expected_frames
+    assert len(report["frames"]) == expected_frames
+    assert report["sample_times"][-1] == pytest.approx((expected_frames - 1) / 50.0)

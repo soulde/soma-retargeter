@@ -18,6 +18,7 @@ class CSVAnimationBuffer:
         Initialize a ``CSVAnimationBuffer`` object.
         """
         self.num_frames = 0
+        self.joint_coordinate_indices = None
         self.data = []
         self.sample_rate = 0
         self.xform = wp.transform_identity()

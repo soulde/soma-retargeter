@@ -1,0 +1,62 @@
+{
+  "120.0": {
+    "frames": 601,
+    "fps": 120.0,
+    "finite": true,
+    "limit_violations": 0,
+    "plane_reversals": 0,
+    "upper_backwards": 0,
+    "arm_step_max_deg": 0.45226094126701355,
+    "position_cm": {
+      "shoulder": {
+        "mean": 2.1372912754063664,
+        "max": 3.743690314280933
+      },
+      "elbow": {
+        "mean": 0.9660793892932101,
+        "max": 1.8147932812259067
+      },
+      "wrist": {
+        "mean": 0.8125178106681832,
+        "max": 1.783016671974776
+      },
+      "ankle": {
+        "mean": 0.39548283180944016,
+        "max": 0.6895076422136899
+      }
+    }
+  },
+  "50.0": {
+    "frames": 251,
+    "fps": 50.0,
+    "finite": true,
+    "limit_violations": 0,
+    "plane_reversals": 0,
+    "upper_backwards": 0,
+    "arm_step_max_deg": 1.0817995071411133,
+    "position_cm": {
+      "shoulder": {
+        "mean": 2.1354657639314256,
+        "max": 3.742753028265918
+      },
+      "elbow": {
+        "mean": 0.9655702341966397,
+        "max": 1.8139834221399795
+      },
+      "wrist": {
+        "mean": 0.812176333638241,
+        "max": 1.7810577382217954
+      },
+      "ankle": {
+        "mean": 0.3955208645845901,
+        "max": 0.6876756293100919
+      }
+    }
+  },
+  "export": {
+    "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_223711_wipe_bigcircles/heldout/walk/amp_npz50/walking_forward_4steps_right_stageii.npz",
+    "sha256": "9ceddd32adf18816e5dd6a1cbe5a247e601867d910fc9bbf2c972bbe30e06d72",
+    "frames": 251,
+    "fps": 50
+  }
+}

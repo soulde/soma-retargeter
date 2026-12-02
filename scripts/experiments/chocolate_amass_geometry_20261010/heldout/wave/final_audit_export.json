@@ -1,0 +1,62 @@
+{
+  "120.0": {
+    "frames": 375,
+    "fps": 120.0,
+    "finite": true,
+    "limit_violations": 0,
+    "plane_reversals": 0,
+    "upper_backwards": 0,
+    "arm_step_max_deg": 2.1145479679107666,
+    "position_cm": {
+      "shoulder": {
+        "mean": 4.294103369038467,
+        "max": 5.748359324464816
+      },
+      "elbow": {
+        "mean": 1.661265454174721,
+        "max": 4.000247461483211
+      },
+      "wrist": {
+        "mean": 1.8152573693632943,
+        "max": 4.958155131526809
+      },
+      "ankle": {
+        "mean": 0.5474196825071826,
+        "max": 0.6651979455616925
+      }
+    }
+  },
+  "50.0": {
+    "frames": 157,
+    "fps": 50.0,
+    "finite": true,
+    "limit_violations": 0,
+    "plane_reversals": 0,
+    "upper_backwards": 0,
+    "arm_step_max_deg": 5.069389820098877,
+    "position_cm": {
+      "shoulder": {
+        "mean": 4.292707566215048,
+        "max": 5.7414500375299005
+      },
+      "elbow": {
+        "mean": 1.6592762945716635,
+        "max": 4.000249816790319
+      },
+      "wrist": {
+        "mean": 1.8136647167790427,
+        "max": 4.944558200259664
+      },
+      "ankle": {
+        "mean": 0.547079928634383,
+        "max": 0.6635057065274734
+      }
+    }
+  },
+  "export": {
+    "path": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_223711_wipe_bigcircles/heldout/wave/amp_npz50/wave01_stageii.npz",
+    "sha256": "13f00ccff714e229f8719ea7bec68e2320d305f5a1895d62f574dbd1e60020ec",
+    "frames": 157,
+    "fps": 50
+  }
+}

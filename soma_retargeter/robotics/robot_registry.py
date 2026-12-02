@@ -17,7 +17,7 @@ class RobotTarget:
     manifest_dir: str
     desc: dict
     retarget_configs: dict
-    csv_config_factory: object | None = None
+    profile_path: str | None = None
 
 
 @dataclass
@@ -33,6 +33,9 @@ class TargetRobot:
     get_config_base: Callable[[], Path]
     get_mjcf_path: Callable[[], Path]
     retargeter_configs: dict[str, str] | None = None
+    profile_path: Path | None = None
+    # Accepted for older target plugins during migration; new CSV I/O reads
+    # declarative profile data and does not instantiate this adapter.
     csv_config_factory: Callable | None = None
 
 
@@ -84,7 +87,9 @@ class RobotRegistry:
         return RobotTarget(
             name=robot.name, manifest_dir=str(root),
             desc={"xml_path": str(Path(robot.get_mjcf_path()).resolve())},
-            retarget_configs=configs, csv_config_factory=robot.csv_config_factory,
+            retarget_configs=configs,
+            profile_path=(str(Path(robot.profile_path).resolve())
+                          if robot.profile_path is not None else None),
         )
 
     def register(self, robot: TargetRobot):
@@ -186,6 +191,8 @@ class RobotRegistry:
                 manifest_dir=manifest_dir,
                 desc=entry["desc"],
                 retarget_configs=entry.get("retarget_configs", {}),
+                profile_path=(str((Path(manifest_dir) / entry["profile_path"]).resolve())
+                              if entry.get("profile_path") else None),
             )
 
 registry = RobotRegistry(_BUILTIN_ROOT)

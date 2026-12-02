@@ -1,0 +1,9 @@
+{
+  "name": "dr02",
+  "desc": {"xml_path": "../../../configs/dr02/mjcf/dr02_robot.xml"},
+  "retarget_configs": {
+    "soma": "../../../configs/dr02/soma_to_dr02_retargeter_config.json",
+    "smplx": "../../../configs/dr02/smplx_to_dr02_retargeter_config.json",
+    "lafan1": "../../../configs/dr02/lafan1_to_dr02_retargeter_config.json"
+  }
+}

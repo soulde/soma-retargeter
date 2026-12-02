@@ -1,0 +1,30 @@
+{
+  "run2_subject4__baseline": {
+    "upper_direction_over90_frames": [],
+    "plane_reversals": 0,
+    "reversed_frames": [],
+    "upper_rotation_mean_deg": 12.769216585696856,
+    "upper_rotation_p95_deg": 20.229087687433
+  },
+  "run2_subject4__bend_plane": {
+    "upper_direction_over90_frames": [],
+    "plane_reversals": 0,
+    "reversed_frames": [],
+    "upper_rotation_mean_deg": 12.458708366656824,
+    "upper_rotation_p95_deg": 20.909685940701557
+  },
+  "aiming2_subject5__baseline": {
+    "upper_direction_over90_frames": [],
+    "plane_reversals": 0,
+    "reversed_frames": [],
+    "upper_rotation_mean_deg": 16.673594455515346,
+    "upper_rotation_p95_deg": 24.621122089210917
+  },
+  "aiming2_subject5__bend_plane": {
+    "upper_direction_over90_frames": [],
+    "plane_reversals": 0,
+    "reversed_frames": [],
+    "upper_rotation_mean_deg": 15.588267504345225,
+    "upper_rotation_p95_deg": 22.08199826105453
+  }
+}

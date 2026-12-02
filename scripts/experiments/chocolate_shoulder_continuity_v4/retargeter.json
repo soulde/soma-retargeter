@@ -1,0 +1,209 @@
+{
+  "num_initialization_frames": 10,
+  "num_stabilization_frames": 5,
+  "ik_iterations": 32,
+  "joint_limit_weight": 15.0,
+  "smooth_joint_filter_weight": 12.0,
+  "smooth_joint_filter_objective_body_masks": {
+    "left_shoulder_pitch_link": [
+      0.05,
+      1.0,
+      1.0
+    ],
+    "left_shoulder_roll_link": [
+      0.5,
+      1.0,
+      1.0
+    ],
+    "left_shoulder_yaw_link": [
+      0.3,
+      1.0,
+      1.0
+    ],
+    "right_shoulder_pitch_link": [
+      0.05,
+      1.0,
+      1.0
+    ],
+    "right_shoulder_roll_link": [
+      0.5,
+      1.0,
+      1.0
+    ],
+    "right_shoulder_yaw_link": [
+      0.3,
+      1.0,
+      1.0
+    ],
+    "waist_roll_link": [
+      0.8,
+      1.0,
+      1.0
+    ],
+    "waist_yaw_link": [
+      0.8,
+      1.0,
+      1.0
+    ],
+    "left_hip_pitch_link": [
+      0.8,
+      1.0,
+      1.0
+    ],
+    "left_hip_roll_link": [
+      0.8,
+      1.0,
+      1.0
+    ],
+    "left_hip_yaw_link": [
+      0.8,
+      1.0,
+      1.0
+    ],
+    "left_knee_link": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "left_ankle_pitch_link": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "left_ankle_roll_link": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "right_hip_pitch_link": [
+      0.8,
+      1.0,
+      1.0
+    ],
+    "right_hip_roll_link": [
+      0.8,
+      1.0,
+      1.0
+    ],
+    "right_hip_yaw_link": [
+      0.8,
+      1.0,
+      1.0
+    ],
+    "right_knee_link": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "right_ankle_pitch_link": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "right_ankle_roll_link": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "left_elbow_link": [
+      0.15,
+      1.0,
+      1.0
+    ],
+    "right_elbow_link": [
+      0.15,
+      1.0,
+      1.0
+    ]
+  },
+  "human_robot_scaler_config": "/home/jvwei/datasets/lafan1_retargeted/chocolate_tuning/20261009_224000_pitch005_current_model_full/dance2_subject1/pitch005_scaler.json",
+  "ik_match_table": {
+    "Hips": {
+      "t_body": "pelvis",
+      "r_body": "pelvis",
+      "t_weight": 30.0,
+      "r_weight": 2.0
+    },
+    "Spine2": {
+      "t_body": "torso_link",
+      "r_body": "torso_link",
+      "t_weight": 2.0,
+      "r_weight": 2.0
+    },
+    "LeftArm": {
+      "t_body": "left_shoulder_pitch_link",
+      "r_body": "left_shoulder_pitch_link",
+      "t_weight": 4,
+      "r_weight": 0.1
+    },
+    "LeftForeArm": {
+      "t_body": "left_elbow_link",
+      "r_body": "left_elbow_link",
+      "t_weight": 8.0,
+      "r_weight": 0.3
+    },
+    "LeftHand": {
+      "t_body": "left_wrist_link",
+      "r_body": "left_wrist_link",
+      "t_weight": 6,
+      "r_weight": 0.1
+    },
+    "RightArm": {
+      "t_body": "right_shoulder_pitch_link",
+      "r_body": "right_shoulder_pitch_link",
+      "t_weight": 4,
+      "r_weight": 0.1
+    },
+    "RightForeArm": {
+      "t_body": "right_elbow_link",
+      "r_body": "right_elbow_link",
+      "t_weight": 8.0,
+      "r_weight": 0.3
+    },
+    "RightHand": {
+      "t_body": "right_wrist_link",
+      "r_body": "right_wrist_link",
+      "t_weight": 6,
+      "r_weight": 0.1
+    },
+    "LeftUpLeg": {
+      "t_body": "left_hip_roll_link",
+      "r_body": "left_hip_roll_link",
+      "t_weight": 1.5,
+      "r_weight": 0.15
+    },
+    "LeftLeg": {
+      "t_body": "left_knee_link",
+      "r_body": "left_knee_link",
+      "t_weight": 1.0,
+      "r_weight": 1.0
+    },
+    "LeftFoot": {
+      "t_body": "left_ankle_roll_link",
+      "r_body": "left_ankle_roll_link",
+      "t_weight": 30.0,
+      "r_weight": 2.0
+    },
+    "RightUpLeg": {
+      "t_body": "right_hip_roll_link",
+      "r_body": "right_hip_roll_link",
+      "t_weight": 1.5,
+      "r_weight": 0.15
+    },
+    "RightLeg": {
+      "t_body": "right_knee_link",
+      "r_body": "right_knee_link",
+      "t_weight": 1.0,
+      "r_weight": 1.0
+    },
+    "RightFoot": {
+      "t_body": "right_ankle_roll_link",
+      "r_body": "right_ankle_roll_link",
+      "t_weight": 30.0,
+      "r_weight": 2.0
+    }
+  },
+  "enable_post_processing": false,
+  "enable_contact_processing": false,
+  "initialize_root_from_targets": true
+}

@@ -3,7 +3,7 @@ import subprocess
 
 import numpy as np
 
-from soma_chocolate.csv import Chocolate23DOFCSVConfig
+from soma_retargeter.io.csv import get_csv_profile_for_target
 
 
 SCRIPT = os.path.abspath("scripts/export_lafan1_chocolate_npz50.sh")
@@ -14,7 +14,10 @@ def _write_inputs(root, csv_root):
     csv_root.mkdir()
     (root / "walk_fixture.bvh").write_text(
         "HIERARCHY\nMOTION\nFrames: 2\nFrame Time: 0.0333333333\n")
-    header = Chocolate23DOFCSVConfig.csv_header
+    profile = get_csv_profile_for_target("chocolate")
+    header = ["Frame", "root_translateX", "root_translateY", "root_translateZ",
+              "root_rotateX", "root_rotateY", "root_rotateZ"] + [
+                  f"{name}_dof" for name in profile["joint_orders"]["retargeting_csv"]]
     row0 = np.zeros(len(header), dtype=np.float32)
     row1 = row0.copy()
     row0[0], row1[0] = 0, 1

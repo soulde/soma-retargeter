@@ -1,0 +1,31 @@
+{
+  "branch": "feat/chocolate-amass-config",
+  "model_sha256": "37bb2c3bba073a00dd9c3e0c02630f7be82c780bc7e5ea6ab615d757b70c92b7",
+  "canonical": "/home/jvwei/soma-chocolate/soma_chocolate/configs/chocolate/smplx_v02_calibration.json",
+  "backup": "/home/jvwei/datasets/amass_retargeted/chocolate_tuning/20261010_223711_wipe_bigcircles/active_config_backup",
+  "modified": [
+    "/home/jvwei/chocolate_training/source/chocolate_asset/chocolate_asset/retargeting/smplx.json",
+    "/home/jvwei/chocolate_training/source/chocolate_asset/chocolate_asset/retargeting/smplx_scaler.json"
+  ],
+  "protected_config_sha256": {
+    "/home/jvwei/chocolate_training/source/chocolate_asset/chocolate_asset/retargeting/soma_scaler.json": "a4003b30b0a25a94596c88551f99fb837977de9678255972cb46ae139684838d",
+    "/home/jvwei/chocolate_training/source/chocolate_asset/chocolate_asset/retargeting/soma.json": "0dc8df4337c75952289726e9aa0245181db460a6318f83684ebddec083186569",
+    "/home/jvwei/chocolate_training/source/chocolate_asset/chocolate_asset/retargeting/lafan1.json": "a5c2e21ec512ee6a7f17cd9b1851bcc7fe3d7adf181eb7b671c268f16f187f7e",
+    "/home/jvwei/chocolate_training/source/chocolate_asset/chocolate_asset/retargeting/lafan1_scaler.json": "f91ac855d1371b14219f4860f0ee978fd5faffef803851aa6c0868cd73d6483b"
+  },
+  "source_sha256": {
+    "/home/jvwei/datasets/RGMT/KIT/952/wipe_arm_bigcircles01_stageii.npz": "b3c845ee5bc8ebab91d76595977f8ea686ed084d5ee96de7d6b4324c12ebfb48",
+    "/home/jvwei/datasets/RGMT/KIT/291/wave01_stageii.npz": "a56a3ee848a82a418637444a0bae0ca5ef24db44200caed275f4cc95f5c8ce3b",
+    "/home/jvwei/datasets/RGMT/KIT/3/walking_forward_4steps_right_stageii.npz": "c5ed051f376766a60a0297e8e2428bb05aa09871468064ee55063f68416f8da9"
+  },
+  "pueue_tasks": [
+    384,
+    385,
+    386,
+    387,
+    388,
+    389,
+    390,
+    391
+  ]
+}
