@@ -150,6 +150,58 @@ def _log_left_inverse(vector):
     return np.eye(3) - .5*skew + coefficient*(skew@skew)
 
 
+def expand_motor_csv(buffer, joint_names, xml_path, config, model, joint_coordinate_count):
+    """Restore passive coordinates for playback of a closed-chain motor CSV."""
+    from soma_retargeter.robotics.csv_animation_buffer import CSVAnimationBuffer
+
+    mj_model = mujoco.MjModel.from_xml_path(str(xml_path))
+    active_names = config["active_joint_names"]
+    if set(joint_names) != set(active_names) or len(joint_names) != len(active_names):
+        raise ValueError("CSV joint order must contain all independent motors")
+    kin = ConstrainedKinematics(
+        mj_model, active_names, tolerance=config.get("tolerance_m", 1e-6) + 1e-7,
+        closure_iterations=config.get("closure_iterations", 80),
+        damping=config.get("projection_damping", 1e-8),
+    )
+    roots = np.flatnonzero(mj_model.jnt_type == mujoco.mjtJoint.mjJNT_FREE)
+    if len(roots) != 1:
+        raise ValueError("Motor CSV playback requires one free root in the MJCF")
+    root = int(mj_model.jnt_qposadr[roots[0]])
+    motors = [int(mj_model.jnt_qposadr[mj_model.joint(name).id]) for name in joint_names]
+    starts = model.joint_q_start.numpy()
+    mapping = []
+    for i, label in enumerate(model.joint_label):
+        if starts[i] >= joint_coordinate_count:
+            break
+        width = int(starts[i + 1] - starts[i])
+        joint_id = mujoco.mj_name2id(mj_model, mujoco.mjtObj.mjOBJ_JOINT, label.rsplit("/", 1)[-1])
+        if width and joint_id >= 0:
+            mapping.append((int(starts[i]), int(mj_model.jnt_qposadr[joint_id]), width))
+    if len(mapping) != mj_model.njnt:
+        raise ValueError("Newton and MuJoCo named joints do not match")
+
+    states = np.repeat(model.joint_q.numpy()[None, :joint_coordinate_count], buffer.num_frames, axis=0)
+    q = mj_model.qpos0.copy()
+    for row, state in zip(buffer.data, states, strict=True):
+        q[root:root + 7] = row[[0, 1, 2, 6, 3, 4, 5]]
+        q[motors] = row[7:]
+        q = kin.close(q)
+        for dst, src, width in mapping:
+            segment = q[src:src + width]
+            if width == 7:
+                segment = segment[[0, 1, 2, 4, 5, 6, 3]]
+            elif width == 4:
+                segment = segment[[1, 2, 3, 0]]
+            state[dst:dst + width] = segment
+    result = CSVAnimationBuffer.create_from_raw_data(states, buffer.sample_rate, buffer.xform)
+    result.joint_coordinate_indices = {
+        mj_model.joint(jid).name: dst
+        for dst, src, width in mapping if width == 1
+        for jid in np.flatnonzero(mj_model.jnt_qposadr == src)
+    }
+    return result
+
+
 class ProjectedIKSolver:
     """Adapter for BasePass. Target buffers and output retain Newton's layout.
 

@@ -679,8 +679,18 @@ class SomaRetargetingPipeline:
                 }
             self.feasibility_metrics.append(report)
 
-        return [CSVAnimationBuffer.create_from_raw_data(joint_q_frames_wp[i].numpy(), self.input_sample_rates[i])
-            for i in range(num_envs)]
+        buffers = [CSVAnimationBuffer.create_from_raw_data(joint_q_frames_wp[i].numpy(), self.input_sample_rates[i])
+                   for i in range(num_envs)]
+        if self.closed_chain_ik_config:
+            starts = self.ik_model.joint_q_start.numpy()
+            coordinates = {
+                label.rsplit("/", 1)[-1]: int(starts[i])
+                for i, label in enumerate(self.ik_model.joint_label)
+                if starts[i + 1] - starts[i] == 1
+            }
+            for buffer in buffers:
+                buffer.joint_coordinate_indices = coordinates
+        return buffers
 
     def _build_model(self, num_envs: int):
         """Build a Newton model containing ``num_envs`` robot copies for batched simulation.

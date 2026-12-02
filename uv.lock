@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 
 [[package]]
@@ -494,7 +494,7 @@ dev = [
 requires-dist = [
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "imgui-bundle", specifier = "==1.92.4" },
-    { name = "mujoco", marker = "extra == 'closed-chain'", specifier = ">=3.8,<4" },
+    { name = "mujoco", marker = "extra == 'closed-chain'", specifier = "~=3.8.0" },
     { name = "mujoco", marker = "extra == 'sim'", specifier = "~=3.8.0" },
     { name = "mujoco-warp", marker = "extra == 'sim'", specifier = "~=3.8.0,>=3.8.0.3" },
     { name = "newton", specifier = "==1.3.0" },

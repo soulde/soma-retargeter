@@ -50,3 +50,12 @@ Already-running processes keep their imported solver code; the optimization take
 Limited scalar and ball joint indices are also cached. Scalar clipping and ball-angle checks run in batches; range values remain live so changes to `model.jnt_range` are respected. Closure input validation reuses its clipped state instead of computing limits twice. Joint topology and limited flags must remain unchanged after constructing the solver.
 
 A same-process comparison against `9deb0af` on the same 32-frame clip measured 2.44 versus 1.49 seconds (19.27 versus 31.50 processed frames/s). Maximum exported foot position and rotation differences were both zero, with unchanged tracking RMSE and closure residual. Compare this incremental optimization using `--baseline-commit 9deb0af` in the benchmark command above.
+
+## Parallel V2
+
+Install the `parallel-asset` distribution into the same environment as
+`soma-retargeter[closed-chain]`. The installed target is `parallel_v2`
+with the `soma` source. Its MJCF, joint mapping, scaler and CSV joint order
+come from the asset package. The converter exports the floating root and
+27 motor joints. When a motor CSV is loaded for playback, the solver
+reconstructs passive joints using the six site-based closure constraints.

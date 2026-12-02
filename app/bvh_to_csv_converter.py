@@ -210,7 +210,21 @@ class Viewer:
     def load_csv_file(self, path):
         target = self.retarget_target_options[self.retarget_target_idx]
         profile = csv_utils.get_csv_profile_for_target(target)
-        self.robot_csv_animation_buffers[0] = csv_utils.load_csv(path, csv_profile=profile)
+        buffer = csv_utils.load_csv(path, csv_profile=profile)
+        if profile is not None:
+            from soma_retargeter.robotics.robot_registry import registry
+
+            if "soma" in registry.get(target).retarget_configs:
+                config = pipeline_utils.get_retargeter_config("soma", target).get("closed_chain_ik")
+                if config:
+                    from soma_retargeter.pipelines.closed_chain_ik import expand_motor_csv
+
+                    buffer = expand_motor_csv(
+                        buffer, profile["joint_orders"]["retargeting_csv"],
+                        pipeline_utils.get_target_asset_path(target)["xml_path"],
+                        config, self.model, self.robot_num_joint_q,
+                    )
+        self.robot_csv_animation_buffers[0] = buffer
         self.compute_playback_total_time()
 
     def load_bvh_file(self, path):

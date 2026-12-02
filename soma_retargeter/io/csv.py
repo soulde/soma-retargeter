@@ -101,6 +101,8 @@ def save_csv(file_path: str, actuated_joint_names: list[str], buffer: CSVAnimati
         joint_names = _csv_joint_names(csv_profile, actuated_joint_names)
         writer.writerow(_CSV_EXPORT_ROOT_TITLE + [f"{name}_dof" for name in joint_names])
 
+        coordinates = buffer.joint_coordinate_indices
+        joint_indices = [coordinates[name] for name in joint_names] if coordinates is not None else slice(7, None)
         for i in range(buffer.num_frames):
             data = buffer.get_data(i)
 
@@ -108,5 +110,5 @@ def save_csv(file_path: str, actuated_joint_names: list[str], buffer: CSVAnimati
             euler = R.from_quat(np.asarray(data[3:7])).as_euler('xyz', degrees=True)
 
             row = [i, t[0], t[1], t[2], euler[0], euler[1], euler[2]]
-            row.extend(np.rad2deg(data[7:]))
+            row.extend(np.rad2deg(np.asarray(data)[joint_indices]))
             writer.writerow(row)
